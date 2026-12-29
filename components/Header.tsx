@@ -1,110 +1,77 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import Image from 'next/image';
+import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/lib/navigation';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
+// Sempre com "/" antes do "#": o cabeçalho também aparece fora da página inicial.
+const NAV_ITEMS = [
+  { key: 'services', href: '/#servicos' },
+  { key: 'cases', href: '/#casos-de-sucesso' },
+  { key: 'about', href: '/#sobre-nos' },
+  { key: 'methodology', href: '/#metodologia' },
+] as const;
+
 export function Header() {
   const t = useTranslations('header');
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 24);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const navItems = [
-    { labelKey: 'nav.services' as const, href: '#servicos' },
-    { labelKey: 'nav.about' as const, href: '#sobre-nos' },
-    { labelKey: 'nav.methodology' as const, href: '#metodologia' },
-    { labelKey: 'nav.cases' as const, href: '#casos-de-sucesso' },
-  ];
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
 
   return (
-    <header
-      className={`fixed top-0 w-full z-50 transition-all duration-300 ${
-        scrolled
-          ? 'bg-[#080028]/80 backdrop-blur-2xl border-b border-[#FFCC99]/15 shadow-[0_4px_24px_rgba(0,0,0,0.4)]'
-          : 'bg-[#080028]/20 backdrop-blur-md border-b border-[#FFCC99]/5'
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-        {/* Logo */}
-        <Link href="/" className="flex items-center group">
-          <Image
-            src="/logo-horizontal.png"
-            alt="Domus Soluções Digitais"
-            width={220}
-            height={44}
-            className="h-[44px] w-auto object-contain group-hover:opacity-80 transition-opacity duration-300"
-            priority
-          />
+    <header className="sticky top-0 z-50 bg-bg/60 backdrop-blur-md" onKeyDown={(e) => e.key === 'Escape' && close()}>
+      <a href="#conteudo" className="btn btn-solid absolute top-3 left-4 z-10 -translate-y-24 focus:translate-y-0">
+        {t('skip')}
+      </a>
+      <div className="shell flex h-20 items-center justify-between gap-6">
+        <Link href="/" onClick={close}>
+          <span className="sr-only">Domus Soluções Digitais</span>
+          {/* Máscara: a mesma arte oficial, na cor areia ou azul conforme o fundo. */}
+          <span className="block aspect-[5263/1483] h-12 bg-accent [mask:url(/logo-horizontal-areia.png)_center/contain_no-repeat]" />
         </Link>
 
-        {/* Desktop Nav */}
-        <nav className="hidden md:flex items-center gap-8">
-          {navItems.map((item) => (
-            <Link
-              key={item.labelKey}
-              href={item.href}
-              className="text-sm font-medium text-gray-300 hover:text-[#FFCC99] transition-colors relative group/link"
-            >
-              {t(item.labelKey)}
-              <span className="absolute -bottom-0.5 left-0 w-0 h-px bg-[#FFCC99] group-hover/link:w-full transition-all duration-300" />
+        <nav aria-label={t('menuLabel')} className="hidden gap-8 lg:flex">
+          {NAV_ITEMS.map(({ key, href }) => (
+            <Link key={key} href={href} className="py-3 text-fg underline-offset-8 hover:text-accent hover:underline">
+              {t(`nav.${key}`)}
             </Link>
           ))}
         </nav>
 
-        {/* Desktop CTA + Switcher */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden items-center gap-5 lg:flex">
           <LanguageSwitcher />
-          <Link
-            href="#contato"
-            className="bg-[#FFCC99] text-[#080028] px-6 py-2.5 rounded-full text-sm font-semibold hover:scale-105 hover:shadow-[0_0_20px_rgba(255,204,153,0.3)] transition-all duration-300 inline-block"
-          >
-            {t('cta')}
-          </Link>
+          <Link href="/#contato" className="btn btn-solid !min-h-11 !px-5 !py-2">{t('cta')}</Link>
         </div>
 
-        {/* Mobile Menu Toggle */}
         <button
-          className="md:hidden text-gray-300 hover:text-[#FFCC99] transition-colors"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          type="button"
+          className="-mr-2.5 grid size-11 place-items-center text-accent lg:hidden"
+          aria-expanded={open}
+          aria-controls="menu-celular"
+          aria-label={t(open ? 'menuClose' : 'menuOpen')}
+          onClick={() => setOpen(!open)}
         >
-          {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          {open ? <X className="size-7" /> : <Menu className="size-7" />}
         </button>
       </div>
 
-      {/* Mobile Nav */}
-      {isMobileMenuOpen && (
-        <div className="md:hidden bg-[#080028]/95 backdrop-blur-xl border-t border-[#FFCC99]/10">
-          <nav className="flex flex-col px-6 py-4 gap-4">
-            {navItems.map((item) => (
-              <Link
-                key={item.labelKey}
-                href={item.href}
-                className="text-sm font-medium text-gray-300 hover:text-[#FFCC99] transition-colors"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                {t(item.labelKey)}
+      {open && (
+        <div
+          id="menu-celular"
+          className="shell absolute inset-x-0 top-full flex h-[calc(100dvh-5rem)] flex-col overflow-y-auto bg-bg pb-8 lg:hidden"
+        >
+          <nav aria-label={t('menuLabel')} className="flex flex-col pt-4">
+            {NAV_ITEMS.map(({ key, href }) => (
+              <Link key={key} href={href} onClick={close} className="border-b border-line py-4 font-display text-2xl text-accent">
+                {t(`nav.${key}`)}
               </Link>
             ))}
-            <div className="flex items-center gap-3 pt-2">
-              <LanguageSwitcher />
-            </div>
-            <Link
-              href="#contato"
-              className="bg-[#FFCC99] text-[#080028] px-6 py-3 rounded-full text-sm font-semibold text-center mt-1"
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
-              {t('cta')}
-            </Link>
           </nav>
+          <div className="mt-8 flex flex-col items-start gap-6">
+            <Link href="/#contato" onClick={close} className="btn btn-solid w-full">{t('cta')}</Link>
+            <LanguageSwitcher />
+          </div>
         </div>
       )}
     </header>

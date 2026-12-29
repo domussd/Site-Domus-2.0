@@ -1,27 +1,16 @@
-export type Tech = {
-  color: string;
-};
-
 export type Project = {
   slug: string;
-  categoryId: string;
   client: string;
-  sectorColor: string;
-  techs: Tech[];
+  /** Imagem usada na página inicial. */
+  cover: string;
   images: string[];
 };
 
 export const projects: Project[] = [
   {
     slug: 'conect-frota',
-    categoryId: 'management',
     client: 'Contratta Technology Ltda',
-    sectorColor: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    techs: [
-      { color: 'bg-blue-500' },
-      { color: 'bg-indigo-500' },
-      { color: 'bg-slate-400' },
-    ],
+    cover: '/portfolio/conect-frota/01.png',
     images: [
       '/portfolio/conect-frota/01.png',
       '/portfolio/conect-frota/02.png',
@@ -35,14 +24,8 @@ export const projects: Project[] = [
   },
   {
     slug: 'monica-soltau',
-    categoryId: 'education',
     client: 'MS Jogos Educativos Ltda',
-    sectorColor: 'bg-green-500/10 text-green-400 border-green-500/20',
-    techs: [
-      { color: 'bg-green-500' },
-      { color: 'bg-teal-500' },
-      { color: 'bg-emerald-400' },
-    ],
+    cover: '/portfolio/monica-soltau/01.png',
     images: [
       '/portfolio/monica-soltau/01.png',
       '/portfolio/monica-soltau/02.png',
@@ -59,14 +42,8 @@ export const projects: Project[] = [
   },
   {
     slug: 'sabbado',
-    categoryId: 'webApps',
     client: 'Grupo Sabbado',
-    sectorColor: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    techs: [
-      { color: 'bg-purple-500' },
-      { color: 'bg-indigo-400' },
-      { color: 'bg-pink-400' },
-    ],
+    cover: '/portfolio/sabbado/01.png',
     images: [
       '/portfolio/sabbado/01.png',
       '/portfolio/sabbado/02.png',
@@ -81,14 +58,8 @@ export const projects: Project[] = [
   },
   {
     slug: 'hk-midia',
-    categoryId: 'mobileApps',
     client: 'HK Mídia e Acessibilidade Ltda',
-    sectorColor: 'bg-teal-500/10 text-teal-400 border-teal-500/20',
-    techs: [
-      { color: 'bg-teal-500' },
-      { color: 'bg-cyan-400' },
-      { color: 'bg-blue-400' },
-    ],
+    cover: '/portfolio/hk-midia/03.png',
     images: [
       '/portfolio/hk-midia/01.png',
       '/portfolio/hk-midia/02.png',
@@ -98,20 +69,12 @@ export const projects: Project[] = [
       '/portfolio/hk-midia/06.png',
       '/portfolio/hk-midia/07.png',
       '/portfolio/hk-midia/08.png',
-      '/portfolio/hk-midia/09.png',
-      '/portfolio/hk-midia/10.png',
     ],
   },
   {
     slug: 'escola-tem-voz',
-    categoryId: 'education',
     client: 'Motriz',
-    sectorColor: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
-    techs: [
-      { color: 'bg-orange-500' },
-      { color: 'bg-yellow-400' },
-      { color: 'bg-red-400' },
-    ],
+    cover: '/portfolio/escola-tem-voz/03.png',
     images: [
       '/portfolio/escola-tem-voz/01.png',
       '/portfolio/escola-tem-voz/02.png',

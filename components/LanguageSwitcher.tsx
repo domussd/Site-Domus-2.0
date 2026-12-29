@@ -1,46 +1,36 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
-import { usePathname, useRouter } from '@/lib/navigation';
-import { useTransition } from 'react';
 import Image from 'next/image';
+import { useLocale, useTranslations } from 'next-intl';
+import { Link, usePathname } from '@/lib/navigation';
+
+const LANGUAGES = [
+  { locale: 'pt-BR', flag: '/flag-br.svg', short: 'BR', name: 'Português' },
+  { locale: 'en', flag: '/flag-us.svg', short: 'US', name: 'English' },
+] as const;
 
 export function LanguageSwitcher() {
-  const locale = useLocale();
-  const router = useRouter();
+  const current = useLocale();
   const pathname = usePathname();
-  const [isPending, startTransition] = useTransition();
-
-  const switchLocale = (next: string) => {
-    startTransition(() => {
-      router.replace(pathname, { locale: next });
-    });
-  };
+  const t = useTranslations('header');
 
   return (
-    <div className="flex items-center gap-1 bg-white/5 rounded-full p-0.5 border border-[#FFCC99]/10">
-      {(['pt-BR', 'en'] as const).map((loc) => (
-        <button
-          key={loc}
-          onClick={() => switchLocale(loc)}
-          disabled={isPending}
-          className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all duration-200 ${
-            locale === loc
-              ? 'bg-[#FFCC99] text-[#080028]'
-              : 'text-gray-400 hover:text-white'
+    <div role="group" aria-label={t('language')} className="flex">
+      {LANGUAGES.map(({ locale, flag, short, name }) => (
+        <Link
+          key={locale}
+          href={pathname}
+          locale={locale}
+          hrefLang={locale}
+          aria-label={`${name} (${short})`}
+          aria-current={current === locale ? 'true' : undefined}
+          className={`flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold hover:text-accent ${
+            current === locale ? 'text-accent underline underline-offset-8' : 'text-muted'
           }`}
         >
-          <span className="flex items-center gap-1.5">
-            <Image
-              src={loc === 'pt-BR' ? '/flag-br.svg' : '/flag-us.svg'}
-              alt={loc === 'pt-BR' ? 'Bandeira do Brasil' : 'US Flag'}
-              width={20}
-              height={14}
-              className="rounded-sm object-cover"
-            />
-            <span>{loc === 'pt-BR' ? 'BR' : 'US'}</span>
-          </span>
-        </button>
+          <Image src={flag} alt="" width={20} height={14} />
+          {short}
+        </Link>
       ))}
     </div>
   );

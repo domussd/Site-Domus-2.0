@@ -1,294 +1,95 @@
 'use client';
 
-import { useState } from 'react';
-import { Link } from '@/lib/navigation';
-import { ArrowRight } from 'lucide-react';
-import { motion } from 'motion/react';
-import { projects as allProjects } from '@/lib/projects';
+import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
+import { motion, useScroll, useTransform } from 'motion/react';
 import { useTranslations } from 'next-intl';
+import { Link } from '@/lib/navigation';
+import { projects, type Project } from '@/lib/projects';
+import { Tilt } from '@/components/Tilt';
 
-const FILTER_IDS = ['all', 'webApps', 'mobileApps', 'education', 'management'] as const;
-type FilterId = typeof FILTER_IDS[number];
+function ProjectCard({ project, onFocus }: { project: Project; onFocus: () => void }) {
+  const t = useTranslations('portfolio');
+  const text = (field: string) => t(`projects.${project.slug}.${field}`);
 
-/* ── Visuals ─────────────────────────────────────────────── */
-
-function VisualConectFrota() {
   return (
-    <div className="w-full h-full bg-slate-900 p-5 flex flex-col gap-3 relative overflow-hidden">
-      <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl" />
-      <div className="flex items-center justify-between mb-1">
-        <div className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Conect Frota</div>
-        <div className="flex items-center gap-1 text-[10px] text-emerald-400"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" /> Online</div>
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        {[{ label: 'Veículos', val: '142' }, { label: 'TACs Ativos', val: '38' }, { label: 'Multas', val: '7' }].map((s, i) => (
-          <div key={i} className="bg-[#080028]/60 border border-[#2a2250] rounded-lg p-2 text-center">
-            <div className="text-base font-bold text-white">{s.val}</div>
-            <div className="text-[9px] text-slate-400">{s.label}</div>
+    <li className="w-full shrink-0 lg:w-[min(46rem,58vw)]">
+      <Tilt className="group relative">
+        <article className="glass overflow-hidden">
+          <div className="relative aspect-[8/5] overflow-hidden bg-white lg:aspect-auto lg:h-[min(40svh,26rem)]">
+            {/* A leve ampliação corta a borda preta das capturas de tela. */}
+            <Image
+              src={project.cover}
+              alt=""
+              fill
+              sizes="(max-width: 1024px) 100vw, 736px"
+              className="scale-[1.02] object-cover object-top transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.07]"
+            />
           </div>
-        ))}
-      </div>
-      <div className="flex flex-col gap-1.5 transform group-hover:scale-[1.02] transition-transform duration-500">
-        {[
-          { placa: 'ABC-1234', status: 'Em rota', color: 'bg-emerald-500' },
-          { placa: 'XYZ-5678', status: 'Manutenção', color: 'bg-yellow-500' },
-          { placa: 'DEF-9012', status: 'Disponível', color: 'bg-blue-500' },
-        ].map((v, i) => (
-          <div key={i} className="flex items-center justify-between bg-[#080028]/40 border border-[#2a2250] rounded-md px-3 py-1.5">
-            <div className="flex items-center gap-2">
-              <span className={`w-1.5 h-1.5 rounded-full ${v.color}`} />
-              <span className="text-[10px] text-white font-mono">{v.placa}</span>
-            </div>
-            <span className="text-[9px] text-slate-400">{v.status}</span>
+          <div className="p-6 md:p-8">
+            <h3 className="font-display text-2xl leading-tight text-accent md:text-3xl">{text('title')}</h3>
+            <p className="mt-1.5 text-sm text-muted">{project.client}, {text('sector')}</p>
+            <p className="mt-3 leading-relaxed text-fg/90 lg:line-clamp-3">{text('description')}</p>
+            <Link
+              href={`/portfolio/${project.slug}`}
+              aria-label={`${t('viewCase')}: ${text('title')}`}
+              onFocus={onFocus}
+              className="link mt-4 inline-block font-semibold text-accent after:absolute after:inset-0"
+            >
+              {t('viewCase')}
+            </Link>
           </div>
-        ))}
-      </div>
-    </div>
+        </article>
+      </Tilt>
+    </li>
   );
 }
 
-function VisualMonicaSoltau() {
-  return (
-    <div className="w-full h-full bg-gradient-to-br from-green-950 to-slate-900 p-5 flex flex-col gap-3 relative overflow-hidden">
-      <div className="absolute bottom-0 right-0 w-40 h-40 bg-green-500/10 rounded-full blur-2xl" />
-      <div className="text-[10px] text-green-400 font-semibold uppercase tracking-wider mb-1">Portal Mônica Soltau</div>
-      <div className="flex flex-wrap gap-1.5">
-        {['BNCC', 'Habilidades', 'Componentes', 'Palavras-chave'].map((tag, i) => (
-          <span key={i} className={`px-2 py-0.5 rounded-full text-[9px] font-medium border ${i === 0 ? 'bg-green-500/20 text-green-300 border-green-500/30' : 'bg-white/5 text-slate-400 border-white/10'}`}>{tag}</span>
-        ))}
-      </div>
-      <div className="flex flex-col gap-2 transform group-hover:scale-[1.02] transition-transform duration-500">
-        {['Questão — Campo de Experiência: Natureza', 'Habilidade EF01MA01 — Números Naturais', 'Atividade — Componente: Matemática'].map((item, i) => (
-          <div key={i} className="bg-[#080028]/50 border border-green-500/10 rounded-lg px-3 py-2 flex items-center justify-between">
-            <span className="text-[10px] text-slate-300 truncate pr-2">{item}</span>
-            <div className="w-5 h-5 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0">
-              <div className="w-2 h-2 rounded-sm bg-green-400/60" />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="mt-auto flex items-center gap-2">
-        <div className="h-1 flex-1 bg-[#2a2250] rounded-full overflow-hidden">
-          <div className="h-full w-3/4 bg-green-500/50 rounded-full" />
-        </div>
-        <span className="text-[9px] text-slate-400">3 municípios · 18 escolas</span>
-      </div>
-    </div>
-  );
-}
-
-function VisualSabbado() {
-  return (
-    <div className="w-full h-full p-5 flex items-center justify-center relative bg-indigo-950">
-      <div className="absolute inset-0 bg-gradient-to-br from-indigo-900/40 to-purple-900/20" />
-      <div className="w-full max-w-xs bg-white rounded-xl shadow-2xl overflow-hidden transform group-hover:scale-105 transition-transform duration-500 relative z-10">
-        <div className="h-7 bg-gray-100 border-b border-gray-200 flex items-center px-3 gap-1.5">
-          <div className="w-2 h-2 rounded-full bg-red-400" />
-          <div className="w-2 h-2 rounded-full bg-yellow-400" />
-          <div className="w-2 h-2 rounded-full bg-green-400" />
-          <div className="flex-1 h-3 bg-gray-200 rounded-full mx-2" />
-        </div>
-        <div className="flex border-b border-gray-100">
-          {['Assessoria', 'Consultoria', 'Capacitação'].map((tab, i) => (
-            <div key={i} className={`flex-1 py-1.5 text-center text-[8px] font-semibold ${i === 0 ? 'text-indigo-600 border-b-2 border-indigo-500' : 'text-gray-400'}`}>{tab}</div>
-          ))}
-        </div>
-        <div className="p-3 flex flex-col gap-2">
-          <div className="w-2/3 h-3 bg-gray-200 rounded" />
-          <div className="w-full h-2 bg-gray-100 rounded" />
-          <div className="w-5/6 h-2 bg-gray-100 rounded" />
-          <div className="w-1/3 h-6 bg-indigo-500/80 rounded mt-1" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function VisualHKMidia() {
-  return (
-    <div className="w-full h-full flex items-center justify-center relative bg-teal-950">
-      <div className="absolute inset-0 bg-gradient-to-tr from-teal-900/40 to-blue-900/20" />
-      <div className="flex gap-3 relative z-10 items-start transform group-hover:scale-105 transition-transform duration-500">
-        <div className="w-28 h-52 bg-black border-4 border-gray-800 rounded-[1.5rem] overflow-hidden shadow-2xl">
-          <div className="bg-[#0f1a2e] w-full h-full pt-5 px-2 flex flex-col gap-2">
-            <div className="text-[8px] text-teal-400 font-bold">Minha Turma</div>
-            {[{ name: 'João S.', role: 'Aluno' }, { name: 'Profa. Ana', role: 'Professora' }, { name: 'Dra. Lima', role: 'Saúde' }].map((p, i) => (
-              <div key={i} className="flex items-center gap-1.5 bg-white/5 rounded-md px-2 py-1">
-                <div className="w-4 h-4 rounded-full bg-teal-500/30 flex-shrink-0" />
-                <div>
-                  <div className="text-[8px] text-white font-medium">{p.name}</div>
-                  <div className="text-[7px] text-slate-400">{p.role}</div>
-                </div>
-              </div>
-            ))}
-            <div className="mt-auto bg-teal-500/20 rounded-md p-1.5 text-[7px] text-teal-300 text-center">Nova mensagem ✓</div>
-          </div>
-        </div>
-        <div className="flex flex-col gap-2 mt-6">
-          {[{ label: 'Famílias', val: '240' }, { label: 'Escolas', val: '12' }].map((s, i) => (
-            <div key={i} className="bg-[#080028]/70 border border-teal-500/20 rounded-xl p-3 w-24 text-center">
-              <div className="text-lg font-bold text-white">{s.val}</div>
-              <div className="text-[9px] text-slate-400">{s.label}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function VisualMotriz() {
-  return (
-    <div className="w-full h-full bg-orange-950/60 p-5 flex flex-col gap-3 relative overflow-hidden">
-      <div className="absolute top-0 right-0 w-40 h-40 bg-orange-500/10 rounded-full blur-3xl" />
-      <div className="flex items-center justify-between">
-        <div className="text-[10px] text-orange-400 font-semibold uppercase tracking-wider">Minha Escola tem Voz</div>
-        <div className="flex gap-1">
-          {['PT', 'EN', 'ES'].map((lang, i) => (
-            <span key={i} className={`text-[8px] px-1.5 py-0.5 rounded border ${i === 0 ? 'bg-orange-500/20 border-orange-500/40 text-orange-300' : 'border-white/10 text-slate-500'}`}>{lang}</span>
-          ))}
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2 transform group-hover:scale-[1.02] transition-transform duration-500">
-        <div className="bg-[#080028]/50 border border-orange-500/10 rounded-lg p-2">
-          <div className="text-[9px] text-slate-400 mb-1">Formulários</div>
-          <div className="text-xl font-bold text-white">1.840</div>
-          <div className="w-full h-1 bg-gray-700 mt-1 rounded-full overflow-hidden">
-            <div className="w-4/5 h-full bg-orange-500/60 rounded-full" />
-          </div>
-        </div>
-        <div className="bg-[#080028]/50 border border-orange-500/10 rounded-lg p-2">
-          <div className="text-[9px] text-slate-400 mb-1">Escolas</div>
-          <div className="text-xl font-bold text-white">96</div>
-          <div className="flex gap-0.5 mt-1">
-            {[1,2,3,4].map(i => <span key={i} className="w-2 h-2 rounded-full bg-orange-400" />)}
-          </div>
-        </div>
-      </div>
-      <div className="flex-1 flex items-end gap-1 bg-[#080028]/30 rounded-lg p-2">
-        {[60, 75, 50, 90, 65, 80, 95].map((h, i) => (
-          <motion.div
-            key={i}
-            className={`w-full rounded-t ${i === 6 ? 'bg-orange-400' : 'bg-orange-500/30'}`}
-            style={{ height: `${h}%` }}
-            animate={{ height: [`${h}%`, `${Math.max(20, h - 15)}%`, `${h}%`] }}
-            transition={{ duration: 2.5, repeat: Infinity, delay: i * 0.15 }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-type VisualComponent = () => React.JSX.Element;
-
-const visualMap: Record<string, VisualComponent> = {
-  'conect-frota': VisualConectFrota,
-  'monica-soltau': VisualMonicaSoltau,
-  'sabbado': VisualSabbado,
-  'hk-midia': VisualHKMidia,
-  'escola-tem-voz': VisualMotriz,
-};
-
-/* ── Component ───────────────────────────────────────────── */
-
+/** No computador, a rolagem vertical percorre os projetos na horizontal, dentro do corredor 3D. */
 export function Portfolio() {
   const t = useTranslations('portfolio');
-  const [activeFilter, setActiveFilter] = useState<FilterId>('all');
+  const section = useRef<HTMLElement>(null);
+  const track = useRef<HTMLUListElement>(null);
+  const [travel, setTravel] = useState(0);
+  const { scrollYProgress } = useScroll({ target: section, offset: ['start start', 'end end'] });
+  const x = useTransform(scrollYProgress, [0.04, 0.96], [0, -travel]);
 
-  const filtered = allProjects
-    .filter(p => activeFilter === 'all' || p.categoryId === activeFilter)
-    .map(p => ({
-      ...p,
-      title: t(`projects.${p.slug}.title` as any),
-      description: t(`projects.${p.slug}.description` as any),
-      category: t(`projects.${p.slug}.category` as any),
-      sector: t(`projects.${p.slug}.sector` as any),
-      techNames: t.raw(`projects.${p.slug}.techs` as any) as string[],
-      Visual: visualMap[p.slug],
-    }));
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => setTravel(innerWidth >= 1024 ? Math.max(0, el.scrollWidth - el.clientWidth) : 0);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    observer.observe(document.documentElement);
+    return () => observer.disconnect();
+  }, []);
+
+  /** Quem navega pelo teclado precisa ver o cartão que recebeu o foco. */
+  const reveal = (index: number) => {
+    const el = section.current;
+    if (!el || !travel || !document.activeElement?.matches(':focus-visible')) return;
+    const p = 0.04 + (0.92 * index) / (projects.length - 1);
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + p * (el.offsetHeight - innerHeight) });
+  };
 
   return (
-    <section id="casos-de-sucesso" className="scroll-mt-24 px-6 max-w-7xl mx-auto w-full">
-      <div className="text-center mb-12">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0f0535] border border-[#FFCC99]/10 mb-6">
-          <span className="w-2 h-2 rounded-full bg-[#FFCC99]" />
-          <span className="text-xs font-medium text-gray-300">{t('badge')}</span>
+    <section ref={section} id="casos-de-sucesso" className="relative lg:h-[420svh]">
+      <i data-scene="tunnelIn" className="absolute top-[12%] h-0" />
+      <i data-scene="tunnelOut" className="absolute top-[88%] h-0" />
+      <div className="py-24 lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-center lg:overflow-hidden lg:py-0 lg:pt-16">
+        <div className="shell flex flex-wrap items-baseline justify-between gap-x-10 gap-y-3">
+          <h2 className="font-display text-[clamp(2rem,3.6vw,3.25rem)] leading-tight text-accent">{t('title')}</h2>
+          <p className="text-lg text-muted">{t('description')}</p>
         </div>
-        <h2 className="text-4xl md:text-5xl font-bold tracking-tight text-white mb-4">
-          {t('title')} <span className="text-[#FFCC99] italic">{t('titleHighlight')}</span>
-        </h2>
-        <p className="text-lg text-gray-400 max-w-2xl mx-auto font-light">{t('description')}</p>
-      </div>
-
-      <div className="flex flex-wrap justify-center gap-3 mb-12">
-        {FILTER_IDS.map(filterId => (
-          <button
-            key={filterId}
-            onClick={() => setActiveFilter(filterId)}
-            className={`px-5 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
-              activeFilter === filterId
-                ? 'bg-[#FFCC99] text-[#080028] shadow-[0_0_20px_rgba(255,204,153,0.2)]'
-                : 'border border-[#2a2250] bg-[#0f0535]/50 hover:bg-[#0f0535] text-gray-300 hover:text-white'
-            }`}
-          >
-            {t(`filters.${filterId}` as any)}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filtered.map((project, index) => (
-          <motion.div
-            key={project.slug}
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.4, delay: index * 0.08 }}
-            className="group relative bg-[var(--color-surface)] border border-[#2a2250] rounded-2xl overflow-hidden hover:border-[#FFCC99]/50 transition-all duration-300 shadow-xl shadow-black/20 flex flex-col cursor-pointer"
-          >
-            <div className="relative overflow-hidden h-56 flex-shrink-0">
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0f0535] to-transparent z-10 opacity-50 pointer-events-none" />
-              <project.Visual />
-            </div>
-
-            <div className="p-6 flex flex-col flex-1">
-              <div className="flex gap-2 mb-3 flex-wrap">
-                <span className={`px-3 py-1 text-[10px] uppercase tracking-wider font-bold rounded-full border ${project.sectorColor}`}>
-                  {project.sector}
-                </span>
-                <span className="px-3 py-1 text-[10px] uppercase tracking-wider font-bold bg-gray-700/50 text-gray-300 rounded-full border border-gray-600/30">
-                  {project.category}
-                </span>
-              </div>
-
-              <p className="text-[11px] text-[#FFCC99]/70 mb-1 font-medium">{project.client}</p>
-
-              <h3 className="text-lg font-bold text-white mb-2 group-hover:text-[#FFCC99] transition-colors">
-                {project.title}
-              </h3>
-              <p className="text-gray-400 text-sm mb-5 leading-relaxed flex-1">{project.description}</p>
-
-              <div className="flex flex-wrap gap-2">
-                {project.techs.map((tech, i) => (
-                  <div key={i} className="flex items-center gap-1.5 text-xs text-gray-500 bg-[#080028] px-2.5 py-1 rounded border border-[#2a2250]">
-                    <span className={`w-1.5 h-1.5 rounded-full ${tech.color}`} />
-                    {project.techNames[i]}
-                  </div>
-                ))}
-              </div>
-
-              <Link
-                href={`/portfolio/${project.slug}`}
-                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#FFCC99] transition-all duration-200 group/link after:absolute after:inset-0"
-                aria-label={`${t('viewCase')}: ${project.title}`}
-              >
-                {t('viewCase')}
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform relative z-10" />
-              </Link>
-            </div>
-          </motion.div>
-        ))}
+        <motion.ul
+          ref={track}
+          style={{ x }}
+          className="shell mt-6 flex flex-col gap-8 lg:mx-0 lg:max-w-none lg:flex-row lg:pl-[max(3rem,calc((100vw-82rem)/2+3rem))]"
+        >
+          {projects.map((project, i) => (
+            <ProjectCard key={project.slug} project={project} onFocus={() => reveal(i)} />
+          ))}
+        </motion.ul>
       </div>
     </section>
   );

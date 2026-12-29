@@ -1,124 +1,87 @@
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { routing } from '@/i18n/routing';
 import { projects, getProjectBySlug } from '@/lib/projects';
-import { Header } from '@/components/Header';
+import { pageAlternates } from '@/lib/site';
 import { ImageGallery } from '@/components/ImageGallery';
 import { Link } from '@/lib/navigation';
 
+type Props = { params: Promise<{ locale: string; slug: string }> };
+
 export function generateStaticParams() {
-  return routing.locales.flatMap((locale) =>
-    projects.map((p) => ({ locale, slug: p.slug }))
-  );
+  return routing.locales.flatMap((locale) => projects.map((p) => ({ locale, slug: p.slug })));
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ locale: string; slug: string }>;
-}): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   const project = getProjectBySlug(slug);
   if (!project) return {};
 
-  const t = await getTranslations({ locale, namespace: 'portfolio' });
-  const title = t(`projects.${slug}.title` as any);
-  const description = t(`projects.${slug}.description` as any);
+  const t = await getTranslations({ locale, namespace: 'portfolio.projects' });
+  const m = await getTranslations({ locale, namespace: 'metadata' });
+  const title = `${t(`${slug}.title`)} | ${m('siteName')}`;
+  const description = t(`${slug}.description`);
 
   return {
-    title: `${title} | Domus Soluções Digitais`,
+    title,
     description,
+    alternates: pageAlternates(locale, `/portfolio/${slug}`),
+    openGraph: { title, description, siteName: m('siteName'), type: 'article', images: [project.cover] },
   };
 }
 
-export default async function PortfolioPage({
-  params,
-}: {
-  params: Promise<{ locale: string; slug: string }>;
-}) {
+export default async function PortfolioPage({ params }: Props) {
   const { locale, slug } = await params;
   const project = getProjectBySlug(slug);
   if (!project) notFound();
+  setRequestLocale(locale);
 
-  const t = await getTranslations({ locale, namespace: 'portfolio' });
-  const pt = await getTranslations({ locale, namespace: 'portfolioPage' });
+  const t = await getTranslations({ locale, namespace: 'portfolio.projects' });
+  const p = await getTranslations({ locale, namespace: 'portfolioPage' });
+  const title = t(`${slug}.title`);
+  const deliverables = t.raw(`${slug}.techs`) as string[];
 
-  const title = t(`projects.${slug}.title` as any);
-  const description = t(`projects.${slug}.description` as any);
-  const sector = t(`projects.${slug}.sector` as any);
-  const category = t(`projects.${slug}.category` as any);
-  const techNames = t.raw(`projects.${slug}.techs` as any) as string[];
+  const facts = [
+    { label: p('client'), value: project.client },
+    { label: p('sector'), value: t(`${slug}.sector`) },
+    { label: p('scope'), value: deliverables.join(', ') },
+  ];
 
   return (
-    <>
-      <Header />
-
-      <main className="min-h-screen pt-28 pb-24 px-6 max-w-5xl mx-auto w-full">
-        <Link
-          href="/#casos-de-sucesso"
-          className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-[#FFCC99] transition-colors mb-10 group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          {pt('backLink')}
-        </Link>
-
-        <div className="mb-10">
-          <div className="flex flex-wrap gap-2 mb-4">
-            <span className={`px-3 py-1 text-[10px] uppercase tracking-wider font-bold rounded-full border ${project.sectorColor}`}>
-              {sector}
-            </span>
-            <span className="px-3 py-1 text-[10px] uppercase tracking-wider font-bold bg-gray-700/50 text-gray-300 rounded-full border border-gray-600/30">
-              {category}
-            </span>
-          </div>
-
-          <p className="text-sm text-[#FFCC99]/70 font-medium mb-2">{project.client}</p>
-
-          <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-white mb-4">{title}</h1>
-
-          <p className="text-lg text-gray-400 font-light leading-relaxed max-w-3xl">{description}</p>
+    <main id="conteudo">
+      <div className="shell pt-10 pb-24">
+        <Link href="/#casos-de-sucesso" className="link text-muted hover:text-accent">{p('backLink')}</Link>
+        <h1 className="title mt-10 max-w-[18ch] text-accent">{title}</h1>
+        <div className="mt-8 grid gap-x-16 gap-y-10 lg:grid-cols-[7fr_5fr]">
+          <p className="max-w-[60ch] text-xl leading-relaxed text-fg">{t(`${slug}.description`)}</p>
+          <dl className="border-b border-line">
+            {facts.map(({ label, value }) => (
+              <div key={label} className="grid grid-cols-[6rem_1fr] gap-4 border-t border-line py-3">
+                <dt className="text-muted">{label}</dt>
+                <dd className="font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
-        <div className="flex flex-wrap gap-2 mb-12">
-          {project.techs.map((tech, i) => (
-            <div
-              key={i}
-              className="flex items-center gap-1.5 text-sm text-gray-400 bg-[#080028] px-3 py-1.5 rounded-lg border border-[#2a2250]"
-            >
-              <span className={`w-2 h-2 rounded-full ${tech.color}`} />
-              {techNames[i]}
-            </div>
-          ))}
-        </div>
+        <h2 className="mt-20 mb-8 font-display text-3xl text-fg">{p('galleryTitle')}</h2>
+        <ImageGallery
+          images={project.images.map((src, i) => ({
+            src,
+            alt: p('image', { title, n: i + 1 }),
+            enlarge: p('enlarge', { title, n: i + 1 }),
+          }))}
+          labels={{ close: p('close'), previous: p('previous'), next: p('next') }}
+        />
+      </div>
 
-        {project.images.length > 0 ? (
-          <section className="mb-16">
-            <h2 className="text-xl font-semibold text-white mb-6">{pt('galleryTitle')}</h2>
-            <ImageGallery images={project.images} projectTitle={title} />
-          </section>
-        ) : (
-          <div className="mb-16 rounded-2xl border border-dashed border-[#2a2250] bg-[#0f0535]/40 p-12 text-center">
-            <p className="text-gray-500 text-sm">
-              {pt('imagesComingSoon')}{' '}
-              <code className="text-[#FFCC99]/60 text-xs bg-[#080028] px-2 py-0.5 rounded">
-                /public/portfolio/{project.slug}/
-              </code>
-            </p>
-          </div>
-        )}
-
-        <div className="border-t border-[#2a2250] pt-12 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-gray-400 text-sm">{pt('ctaText')}</p>
-          <Link
-            href="/#contato"
-            className="bg-[#FFCC99] text-[#080028] px-7 py-3 rounded-full text-sm font-semibold hover:scale-105 hover:shadow-[0_0_24px_rgba(255,204,153,0.3)] transition-all duration-300 whitespace-nowrap"
-          >
-            {pt('ctaButton')}
-          </Link>
+      <div className="bg-sand text-night">
+        <div className="shell flex flex-col items-start justify-between gap-8 py-16 md:flex-row md:items-center">
+          <p className="max-w-[20ch] font-display text-3xl leading-tight">{p('ctaText')}</p>
+          <Link href="/#contato" className="btn bg-night text-sand hover:bg-panel">{p('ctaButton')}</Link>
         </div>
-      </main>
-    </>
+      </div>
+    </main>
   );
 }

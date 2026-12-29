@@ -1,38 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { motion, useMotionValue, useSpring } from 'motion/react';
+
+const SIZE = 560;
+const spring = { stiffness: 120, damping: 22 };
 
 export function CursorGlow() {
-  const [pos, setPos] = useState({ x: -500, y: -500 });
-  const [visible, setVisible] = useState(false);
+  const x = useMotionValue(-SIZE);
+  const y = useMotionValue(-SIZE);
 
   useEffect(() => {
-    const handleMove = (e: MouseEvent) => {
-      setPos({ x: e.clientX, y: e.clientY });
-      setVisible(true);
+    const move = (e: MouseEvent) => {
+      x.set(e.clientX - SIZE / 2);
+      y.set(e.clientY - SIZE / 2);
     };
-    const handleLeave = () => setVisible(false);
-    window.addEventListener('mousemove', handleMove);
-    document.addEventListener('mouseleave', handleLeave);
-    return () => {
-      window.removeEventListener('mousemove', handleMove);
-      document.removeEventListener('mouseleave', handleLeave);
-    };
-  }, []);
+    window.addEventListener('mousemove', move, { passive: true });
+    return () => window.removeEventListener('mousemove', move);
+  }, [x, y]);
 
   return (
-    <div
-      className="fixed pointer-events-none z-[1] hidden md:block"
-      style={{
-        width: '500px',
-        height: '500px',
-        left: pos.x - 250,
-        top: pos.y - 250,
-        background: 'radial-gradient(circle, rgba(255,204,153,0.07) 0%, transparent 65%)',
-        transition: 'opacity 0.3s ease',
-        opacity: visible ? 1 : 0,
-        borderRadius: '50%',
-      }}
+    <motion.div
+      aria-hidden="true"
+      style={{ x: useSpring(x, spring), y: useSpring(y, spring), width: SIZE, height: SIZE }}
+      className="pointer-events-none fixed top-0 left-0 z-[1] hidden rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--accent)_10%,transparent),transparent_65%)] lg:block"
     />
   );
 }

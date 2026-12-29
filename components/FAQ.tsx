@@ -1,72 +1,54 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { ChevronDown } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
+import { SceneMark } from '@/components/scene/SceneMark';
 
 export function FAQ() {
   const t = useTranslations('faq');
   const items = t.raw('items') as { question: string; answer: string }[];
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
 
   return (
-    <section className="px-6 max-w-3xl mx-auto w-full">
-      <div className="text-center mb-12">
-        <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-white mb-4">
-          {t('title')} <span className="text-[#FFCC99]">{t('titleHighlight')}</span>
-        </h2>
-      </div>
-
-      <div className="flex flex-col gap-4">
-        {items.map((faq, index) => {
-          const isOpen = openIndex === index;
-          return (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4, delay: index * 0.1 }}
-              className={`bg-[var(--color-surface)] rounded-2xl overflow-hidden transition-all duration-300 ${
-                isOpen
-                  ? 'border border-[#FFCC99]/40 shadow-[0_0_20px_rgba(255,204,153,0.08)]'
-                  : 'border border-[#FFCC99]/10 hover:border-[#FFCC99]/25'
-              }`}
-            >
-              <button
-                onClick={() => setOpenIndex(openIndex === index ? null : index)}
-                className="w-full px-6 py-5 flex items-center justify-between text-left focus:outline-none group"
-              >
-                <span className={`font-medium pr-4 transition-colors duration-200 ${isOpen ? 'text-[#FFCC99]' : 'text-white group-hover:text-[#FFCC99]/80'}`}>
-                  {faq.question}
-                </span>
-                <motion.div
-                  animate={{ rotate: isOpen ? 180 : 0 }}
-                  transition={{ duration: 0.3, ease: 'easeInOut' }}
-                  className="flex-shrink-0"
+    <section className="relative flex min-h-[110svh] items-start pt-[46svh] pb-20 lg:items-center lg:py-32">
+      <SceneMark name="sheep" />
+      <div className="shell grid gap-12 lg:grid-cols-[5fr_7fr]">
+        <h2 className="title text-accent lg:mb-[50svh]">{t('title')}</h2>
+        <div className="flex flex-col gap-4">
+          {items.map((item, i) => (
+            <div key={item.question} className={`glass transition-colors duration-300 ${open === i ? '!border-accent' : 'hover:!border-accent/50'}`}>
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={open === i}
+                  aria-controls={`faq-${i}`}
+                  onClick={() => setOpen(open === i ? null : i)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-6 px-6 py-5 text-left text-lg font-semibold text-fg md:text-xl"
                 >
-                  <ChevronDown className="w-5 h-5 text-[#FFCC99]" />
-                </motion.div>
-              </button>
-
-              <AnimatePresence>
-                {isOpen && (
+                  {item.question}
+                  <motion.svg animate={{ rotate: open === i ? 135 : 0 }} viewBox="0 0 20 20" aria-hidden="true" className="size-5 shrink-0 text-accent">
+                    <path d="M10 2v16M2 10h16" stroke="currentColor" strokeWidth="1.75" />
+                  </motion.svg>
+                </button>
+              </h3>
+              <AnimatePresence initial={false}>
+                {open === i && (
                   <motion.div
+                    id={`faq-${i}`}
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.3, ease: 'easeInOut' }}
+                    transition={{ duration: 0.35, ease: [0.2, 0.7, 0.2, 1] }}
+                    className="overflow-hidden"
                   >
-                    <div className="px-6 pb-5 text-gray-400 font-light leading-relaxed border-t border-[#FFCC99]/10 pt-4">
-                      {faq.answer}
-                    </div>
+                    <p className="max-w-[64ch] px-6 pb-6 leading-relaxed text-muted">{item.answer}</p>
                   </motion.div>
                 )}
               </AnimatePresence>
-            </motion.div>
-          );
-        })}
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

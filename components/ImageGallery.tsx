@@ -1,121 +1,86 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import Image from 'next/image';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 
-interface ImageGalleryProps {
-  images: string[];
-  projectTitle: string;
-}
+type Labels = { close: string; previous: string; next: string };
+type GalleryImage = { src: string; alt: string; enlarge: string };
 
-export function ImageGallery({ images, projectTitle }: ImageGalleryProps) {
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+const CONTROL = 'grid size-12 place-items-center bg-sand text-night hover:bg-white';
 
-  const openLightbox = (index: number) => setLightboxIndex(index);
-  const closeLightbox = () => setLightboxIndex(null);
+export function ImageGallery({ images, labels }: { images: GalleryImage[]; labels: Labels }) {
+  // <dialog> nativo: prende o foco, fecha com Esc e devolve o foco à miniatura.
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [index, setIndex] = useState<number | null>(null);
 
-  const prev = useCallback(() => {
-    setLightboxIndex((i) => (i === null ? null : (i - 1 + images.length) % images.length));
-  }, [images.length]);
-
-  const next = useCallback(() => {
-    setLightboxIndex((i) => (i === null ? null : (i + 1) % images.length));
-  }, [images.length]);
-
-  useEffect(() => {
-    if (lightboxIndex === null) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeLightbox();
-      if (e.key === 'ArrowLeft') prev();
-      if (e.key === 'ArrowRight') next();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [lightboxIndex, prev, next]);
-
-  if (images.length === 0) return null;
+  const open = (i: number) => {
+    // Desenha o conteúdo antes de abrir, para o foco ir ao primeiro botão.
+    flushSync(() => setIndex(i));
+    dialog.current?.showModal();
+  };
+  const move = (step: number) =>
+    setIndex((i) => (i === null ? null : (i + step + images.length) % images.length));
 
   return (
     <>
-      {/* Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        {images.map((src, i) => (
-          <button
-            key={src}
-            onClick={() => openLightbox(i)}
-            className="group relative aspect-video overflow-hidden rounded-xl border border-[#2a2250] hover:border-[#FFCC99]/50 transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFCC99]"
-          >
-            <Image
-              src={src}
-              alt={`${projectTitle} — imagem ${i + 1}`}
-              fill
-              className="object-cover group-hover:scale-105 transition-transform duration-500"
-              sizes="(max-width: 768px) 50vw, 33vw"
-            />
-            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300" />
-          </button>
+      <ul className="grid gap-5 sm:grid-cols-2">
+        {images.map((image, i) => (
+          <li key={image.src}>
+            <button
+              type="button"
+              onClick={() => open(i)}
+              aria-label={image.enlarge}
+              className="group block w-full cursor-zoom-in outline-sand"
+            >
+              <span className="relative block aspect-[8/5] overflow-hidden bg-white">
+                <Image
+                  src={image.src}
+                  alt=""
+                  fill
+                  className="scale-[1.02] object-cover object-top transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.05]"
+                  sizes="(max-width: 640px) 100vw, 620px"
+                />
+              </span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
 
-      {/* Lightbox */}
-      {lightboxIndex !== null && (
-        <div
-          className="fixed inset-0 z-[300] bg-black/90 flex items-center justify-center"
-          onClick={closeLightbox}
-        >
-          {/* Close */}
-          <button
-            onClick={closeLightbox}
-            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
-            aria-label="Fechar"
-          >
-            <X className="w-6 h-6" />
-          </button>
-
-          {/* Prev */}
-          {images.length > 1 && (
-            <button
-              onClick={(e) => { e.stopPropagation(); prev(); }}
-              className="absolute left-4 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
-              aria-label="Anterior"
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-          )}
-
-          {/* Image */}
-          <div
-            className="relative max-w-5xl w-full mx-16 aspect-video"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Image
-              src={images[lightboxIndex]}
-              alt={`${projectTitle} — imagem ${lightboxIndex + 1}`}
-              fill
-              className="object-contain"
-              sizes="100vw"
-              priority
-            />
-          </div>
-
-          {/* Next */}
-          {images.length > 1 && (
-            <button
-              onClick={(e) => { e.stopPropagation(); next(); }}
-              className="absolute right-4 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
-              aria-label="Próxima"
-            >
-              <ChevronRight className="w-6 h-6" />
-            </button>
-          )}
-
-          {/* Counter */}
-          <span className="absolute bottom-4 left-1/2 -translate-x-1/2 text-xs text-gray-400">
-            {lightboxIndex + 1} / {images.length}
-          </span>
-        </div>
-      )}
+      <dialog
+        ref={dialog}
+        aria-label={index === null ? undefined : images[index].alt}
+        onClose={() => setIndex(null)}
+        onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') move(-1);
+          if (e.key === 'ArrowRight') move(1);
+        }}
+        className="m-auto w-[min(94vw,80rem)] max-w-none bg-transparent text-white outline-none"
+      >
+        {index !== null && (
+          <>
+            <div className="relative h-[min(75dvh,60vw)] min-h-60 w-full">
+              <Image src={images[index].src} alt={images[index].alt} fill loading="eager" className="object-contain" sizes="94vw" />
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p aria-live="polite">{index + 1} / {images.length}</p>
+              <div className="flex gap-2 p-1">
+                <button type="button" onClick={() => move(-1)} aria-label={labels.previous} className={CONTROL}>
+                  <ChevronLeft />
+                </button>
+                <button type="button" onClick={() => move(1)} aria-label={labels.next} className={CONTROL}>
+                  <ChevronRight />
+                </button>
+                <button type="button" onClick={() => dialog.current?.close()} aria-label={labels.close} className={CONTROL}>
+                  <X />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </dialog>
     </>
   );
 }
