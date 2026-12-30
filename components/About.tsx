@@ -36,7 +36,7 @@ export function About() {
   return (
     <>
       <section id="sobre-nos" className="relative flex min-h-[130svh] flex-col pt-[48svh] pb-20 lg:justify-center lg:py-32">
-        <SceneMark name="house" />
+        <SceneMark name="rocket" />
         <div className="shell">
           <LitText>{t('title')}</LitText>
           <div className="mt-10 max-w-xl space-y-5 text-lg leading-relaxed text-muted">
@@ -49,7 +49,7 @@ export function About() {
       <Stats />
 
       <section id="metodologia" className="section relative">
-        <i data-scene="houseTurn" className="absolute top-0 h-svh" />
+        <i data-scene="liftoff" className="absolute top-0 h-svh" />
         <div className="shell grid gap-12 lg:grid-cols-2 lg:gap-20">
           <div className="h-fit lg:sticky lg:top-28">
             <h2 className="title mb-10 text-accent">{m('title')}</h2>

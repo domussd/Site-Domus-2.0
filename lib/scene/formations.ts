@@ -21,20 +21,11 @@ const STROKE = 0.0075;
 /* Preenchidos por createFormations, conforme a capacidade do aparelho. */
 let COUNT = 0;
 let ALL: number[] = [];
-let LOGO_TAGS: string[] = [];
 let GRAIN = new Float32Array(0);
 
-/** Centro horizontal do "O" quando o nome está escrito: é por ele que a câmera passa. */
-export function letterO(word: Float32Array) {
-  let sum = 0;
-  let n = 0;
-  for (let i = 0; i < COUNT; i++) if (LOGO_TAGS[i] === 'o') { sum += word[i * 3]; n++; }
-  return sum / n;
-}
-
 export type FormationName =
-  | 'scatter' | 'sheep' | 'logo' | 'exploded' | 'word'
-  | 'system' | 'phone' | 'browser' | 'agent' | 'tunnel' | 'house';
+  | 'scatter' | 'sheep' | 'logo'
+  | 'system' | 'phone' | 'browser' | 'agent' | 'tunnel' | 'rocket' | 'liftoff';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const dist = (a: P3, b: P3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -94,7 +85,18 @@ function fill(out: Formation, slots: number[], shape: Line[], light = 1) {
 }
 
 const empty = (): Formation => ({ points: new Float32Array(COUNT * 3), light: new Float32Array(COUNT) });
-const build = (shape: Line[]) => { const f = empty(); fill(f, ALL, shape); return f; };
+/** `dim` são as linhas de fundo, desenhadas com menos partículas e menos brilho. */
+const build = (shape: Line[], dim: Line[] = []) => {
+  const f = empty();
+  const size = (l: Line[]) => l.reduce((s, x) => s + lengthOf(x), 0);
+  const back = dim.length ? Math.round((COUNT * size(dim) * 0.6) / (size(shape) + size(dim) * 0.6)) : 0;
+  // Um grão de fundo a cada tantos, para os dois grupos virem de todos os cantos da forma anterior.
+  const every = back ? COUNT / back : Infinity;
+  const isBack = (i: number) => Math.floor((i + 1) / every) > Math.floor(i / every);
+  fill(f, ALL.filter((i) => !isBack(i)), shape);
+  if (back) fill(f, ALL.filter(isBack), dim, 0.32);
+  return f;
+};
 
 /* Primitivas */
 const seg = (x1: number, y1: number, x2: number, y2: number, z = 0): Line => [[x1, y1, z], [x2, y2, z]];
@@ -120,137 +122,209 @@ const toLine = (p: number[], z = 0): Line => {
   // O olho é um ponto na arte: vira um anel mínimo para manter o diâmetro.
   return l.length === 1 ? circle(l[0][0], l[0][1], 0.007) : l;
 };
-const LOGO = lines.logo.map((l) => ({ tag: l.t, also: 'also' in l ? l.also : '', line: toLine(l.p) }));
-const tagSlots = () => {
-  const counts = allocate(LOGO.map((l) => l.line), COUNT);
-  return LOGO.flatMap((l, i) => Array<string>(counts[i]).fill(l.tag));
-};
-
-const logo = () => build(LOGO.map((l) => l.line));
+const logo = () => build(lines.logo.map((l) => toLine(l.p)));
 const sheep = () => build(lines.sheep.map((l) => toLine(l.p)));
 
-/** A logo aberta em camadas: casa atrás, ovelha no meio, letras à frente. */
-function exploded(base: Formation) {
-  const depth: Record<string, [number, number, number, number]> = {
-    f: [0, 0, -1.7, 1.25], b: [0, 0, -0.5, 1], d: [-0.5, -0.1, 0.8, 1.05],
-    o: [0, 0, 1.7, 1], m: [0.1, 0.12, 0.3, 1.05], u: [0.1, -0.08, 1.1, 1.05], s: [0.55, 0.1, 0.6, 1.05],
-  };
-  const f = empty();
-  for (let i = 0; i < COUNT; i++) {
-    const tag = LOGO_TAGS[i];
-    const [x, y, z, s] = depth[tag];
-    f.points[i * 3] = base.points[i * 3] * s + x;
-    f.points[i * 3 + 1] = base.points[i * 3 + 1] * s + y;
-    f.points[i * 3 + 2] = base.points[i * 3 + 2] + z;
-    f.light[i] = tag === 'f' ? 0.5 : tag === 'b' ? 0.45 : 1;
-  }
-  return f;
-}
-
-/** As letras que já moram no símbolo se alinham e escrevem DOMUS. */
-function word() {
-  const f = empty();
-  const pick = (tag: string) => LOGO.filter((l) => l.tag === tag || l.also === tag).map((l) => l.line);
-  const between = (lo: number, hi: number, l: Line) => l.every((p) => p[1] >= lo && p[1] <= hi);
-  const wall = LOGO.filter((l) => l.tag === 'f' && l.line.every((p) => p[0] > 1.1) && between(-0.2, 0.2, l.line)).map((l) => l.line);
-  const letters: [string, Line[]][] = [
-    ['d', pick('d')],
-    ['o', pick('o')],
-    ['m', pick('m')],
-    // Na logo, a base da casa fecha o U e a parede fecha o S.
-    ['u', [[[0, 1, 0], [0, 0.42, 0], ...arc(0.42, 0.42, 0.42, Math.PI, Math.PI * 2), [0.84, 1, 0]]]],
-    ['s', [...pick('s'), ...wall]],
-  ];
-  const H = 1.25;
-  const GAP = 0.3;
-  const fitted = letters.map(([tag, shape]) => {
-    const xs = shape.flat().map((p) => p[0]);
-    const ys = shape.flat().map((p) => p[1]);
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const k = H / (y1 - y0);
-    return { tag, w: (x1 - x0) * k, shape: shape.map((l) => l.map(([x, y]) => [(x - x0) * k, (y - (y0 + y1) / 2) * k, 0] as P3)) };
-  });
-  let x = -(fitted.reduce((s, l) => s + l.w, 0) + GAP * 4) / 2;
-  for (const { tag, w, shape } of fitted) {
-    const slots = ALL.filter((i) => LOGO_TAGS[i] === tag);
-    fill(f, slots, shape.map((l) => l.map(([px, py, pz]) => [px + x, py, pz] as P3)));
-    x += w + GAP;
-  }
-  // Casa e ovelha se afastam e viram dois anéis em órbita do nome.
-  const rest = ALL.filter((i) => LOGO_TAGS[i] === 'f' || LOGO_TAGS[i] === 'b');
-  const ring = (r: number, tilt: number): Line =>
-    Array.from({ length: 121 }, (_, i) => {
-      const a = (i / 120) * Math.PI * 2;
-      return [Math.cos(a) * r, Math.sin(a) * r * Math.sin(tilt), Math.sin(a) * r * Math.cos(tilt)] as P3;
-    });
-  fill(f, rest, [ring(3.9, 0.28), ring(4.5, -0.2)], 0.3);
-  return f;
-}
-
 /* Serviços */
-const system = () => build([
-  rect(0, 0, 3.3, 2.2), rect(0, 0, 3.3, 2.2, -0.12), seg(-1.02, -1.1, -1.02, 1.1),
-  circle(-1.34, 0.82, 0.12, 0.05), ...[0.45, 0.2, -0.05, -0.3, -0.55].map((y) => seg(-1.52, y, -1.16, y, 0.05)),
-  ...[-0.62, 0.23, 1.08].flatMap((x, i) => [rect(x, 0.74, 0.7, 0.44, 0.28), seg(x - 0.24, 0.82, x + 0.02, 0.82, 0.28), seg(x - 0.24, 0.66, x + [0.12, 0.2, 0.05][i], 0.66, 0.28)]),
-  // Barras com volume
-  ...[0.42, 0.7, 0.52, 0.95, 0.78].flatMap((h, i) => {
-    const x = -0.82 + i * 0.24;
-    const w = 0.13;
-    const y = -0.88;
-    return [0.2, 0.36].map((z): Line => [[x, y, z], [x, y + h, z], [x + w, y + h, z], [x + w, y, z], [x, y, z]]);
-  }),
-  // Linha de tendência que salta da tela
-  [[0.5, -0.75, 0.55], [0.72, -0.45, 0.55], [0.92, -0.58, 0.55], [1.14, -0.14, 0.55], [1.44, 0.18, 0.55]],
-  [[1.22, 0.17, 0.55], [1.44, 0.18, 0.55], [1.41, -0.03, 0.55]],
-  seg(0.5, -0.88, 1.45, -0.88, 0.2),
-]);
+/** Painel de gestão: clientes, estoque, finanças e processos ligados a uma tela só. */
+function system() {
+  const cy = 0.16;
+  const [w, h] = [2.24, 1.5];
+  const ring = (y: number, r: number, k = 0.6): Line => circle(0, 0, r).map(([a, b]) => [a, y, b * k] as P3);
+  const shape: Line[] = [
+    // Monitor com espessura e pé
+    rect(0, cy, w, h, 0.06, 0.1), rect(0, cy, w - 0.09, h - 0.09, 0.07, 0.07), rect(0, cy, w, h, -0.1, 0.1),
+    seg(-0.13, cy - h / 2, -0.17, -0.98, -0.06), seg(0.13, cy - h / 2, 0.17, -0.98, -0.06), ring(-0.98, 0.5), ring(-1.03, 0.5),
+    // Menu lateral, com o item ativo destacado
+    seg(-0.8, cy - 0.7, -0.8, cy + 0.7, 0.08), circle(-0.94, 0.72, 0.06, 0.1), circle(-0.94, 0.72, 0.035, 0.1),
+    rect(-0.94, 0.47, 0.16, 0.13, 0.1, 0.04), rect(-0.94, 0.47, 0.11, 0.08, 0.1, 0.025), ...[0.25, 0.05, -0.15, -0.35].map((y) => seg(-1, y, -0.88, y, 0.1)),
+  ];
+  // Três indicadores no topo, saltando da tela
+  [-0.48, 0.13, 0.74].forEach((x, i) => {
+    shape.push(rect(x, 0.65, 0.52, 0.32, 0.26, 0.06), seg(x - 0.18, 0.72, x, 0.72, 0.26));
+    for (const d of [0, 0.018]) shape.push(seg(x - 0.18, 0.59 + d, x + [0.06, 0.12, 0][i], 0.59 + d, 0.26));
+    shape.push([[x + 0.13, 0.64, 0.26], [x + 0.175, 0.7, 0.26], [x + 0.22, 0.64, 0.26]]);
+  });
+  // Barras com volume e a linha de tendência à frente delas
+  const floor = -0.42;
+  [0.24, 0.36, 0.31, 0.5, 0.64].forEach((bh, i) => {
+    const x = -0.66 + i * 0.19;
+    const face = (z: number): Line => [[x, floor, z], [x, floor + bh, z], [x + 0.11, floor + bh, z], [x + 0.11, floor, z], [x, floor, z]];
+    shape.push(face(0.3), face(0.16), edge([x, floor + bh, 0.16], [x, floor + bh, 0.3]), edge([x + 0.11, floor + bh, 0.16], [x + 0.11, floor + bh, 0.3]), edge([x + 0.11, floor, 0.16], [x + 0.11, floor, 0.3]));
+  });
+  // Gráfico de rosca, com uma fatia separada
+  const [dx, dy] = [0.7, 0.02];
+  const slice = (x: number, y: number, from: number, to: number, z: number): Line => {
+    const o = arc(x, y, 0.25, from, to, z);
+    return [...o, ...arc(x, y, 0.14, to, from, z), o[0]];
+  };
+  shape.push(slice(dx, dy, Math.PI * 0.55, Math.PI * 1.95, 0.24), slice(dx + 0.035, dy + 0.045, Math.PI * -0.02, Math.PI * 0.52, 0.34));
+  shape.push(seg(0.48, -0.36, 0.92, -0.36, 0.2), seg(0.48, -0.45, 0.78, -0.45, 0.2));
 
-const phone = () => build([
-  rect(0, 0, 1.24, 2.5, 0.09, 0.2), rect(0, 0, 1.24, 2.5, -0.09, 0.2), rect(0, 0, 1.1, 2.36, 0.09, 0.15),
-  ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => edge([x * 0.58, y * 1.21, -0.09], [x * 0.58, y * 1.21, 0.09])),
-  seg(-0.14, 1.06, 0.14, 1.06, 0.1),
-  rect(0, 0.62, 0.92, 0.56, 0.36), circle(-0.26, 0.62, 0.14, 0.36), seg(-0.02, 0.7, 0.34, 0.7, 0.36), seg(-0.02, 0.54, 0.22, 0.54, 0.36),
-  ...[-0.31, 0, 0.31].flatMap((x) => [0.14, -0.17].map((y) => rect(x, y, 0.24, 0.24, 0.16, 0.07))),
-  ...[-0.5, -0.7].flatMap((y) => [circle(-0.38, y, 0.05, 0.12), seg(-0.25, y, 0.4, y, 0.12)]),
-  rect(0, -0.98, 0.9, 0.18, 0.24, 0.09),
-  // Notificações que orbitam o aparelho
-  rect(1.15, 0.85, 0.86, 0.36, 0.62), circle(0.88, 0.85, 0.08, 0.62), seg(1.05, 0.91, 1.46, 0.91, 0.62), seg(1.05, 0.8, 1.32, 0.8, 0.62),
-  rect(-1.16, -0.4, 0.8, 0.36, 0.5), seg(-1.42, -0.34, -0.96, -0.34, 0.5), seg(-1.42, -0.46, -1.1, -0.46, 0.5),
-]);
+  // Módulos ao redor
+  const z = 0.32;
+  const tile = (x: number, y: number) => { shape.push(rect(x, y, 0.56, 0.56, z, 0.14), rect(x, y, 0.56, 0.56, z - 0.1, 0.14)); };
+  const link = (x: number, y: number) => {
+    const s = Math.sign(x);
+    shape.push([[x - s * 0.28, y, z - 0.05], [s * 1.26, y, z - 0.05], [s * 1.12, y, 0.08]], circle(s * 1.12, y, 0.035, 0.08));
+  };
+  const [L, R] = [-1.62, 1.65];
+  for (const [x, y] of [[L, 0.66], [L, -0.2], [R, 0.5], [R, -0.36]]) { tile(x, y); link(x, y); }
+  // Clientes
+  shape.push(circle(L - 0.05, 0.74, 0.07, z), arc(L - 0.05, 0.52, 0.125, 0, Math.PI, z), seg(L - 0.175, 0.52, L + 0.075, 0.52, z), arc(L + 0.09, 0.735, 0.055, -Math.PI * 0.6, Math.PI * 0.75, z), arc(L + 0.09, 0.52, 0.105, 0, Math.PI * 0.55, z), seg(L + 0.12, 0.52, L + 0.195, 0.52, z));
+  // Estoque: caixa em perspectiva
+  const c = (a: number, r = 0.17): P3 => [L + r * Math.cos(a), -0.2 + r * Math.sin(a), z];
+  const hex = [0, 1, 2, 3, 4, 5].map((k) => c(Math.PI * (0.5 + k / 3)));
+  shape.push([...hex, hex[0]], ...[1, 3, 5].map((k) => edge([L, -0.2, z], hex[k])), edge([L - 0.0736, -0.0725, z], [L + 0.0736, -0.1575, z]));
+  // Finanças: moeda com cifrão
+  const coin = 0.5;
+  shape.push(circle(R, coin, 0.17, z), circle(R, coin, 0.145, z), seg(R, coin - 0.105, R, coin + 0.105, z));
+  shape.push([...arc(R, coin + 0.035, 0.038, Math.PI * 0.15, Math.PI * 1.5, z, 14), ...arc(R, coin - 0.041, 0.038, Math.PI * 0.5, -Math.PI * 0.85, z, 14)]);
+  // Processos: engrenagem
+  const gear: Line = [];
+  for (let k = 0; k < 8; k++) for (const [r, a] of [[0.125, -0.32], [0.17, -0.2], [0.17, 0.2], [0.125, 0.32]]) { const t = ((k + a) / 8) * Math.PI * 2; gear.push([R + r * Math.cos(t), -0.36 + r * Math.sin(t), z]); }
+  shape.push([...gear, gear[0]], circle(R, -0.36, 0.06, z));
 
-const browser = () => build([
-  rect(0, 0, 3.5, 2.2, 0, 0.08), rect(0, 0, 3.5, 2.2, -0.1, 0.08), seg(-1.75, 0.82, 1.75, 0.82),
-  ...[-1.58, -1.44, -1.3].map((x) => circle(x, 0.96, 0.04)), rect(0.2, 0.96, 1.9, 0.13, 0, 0.06),
-  seg(-1.5, 0.52, -0.3, 0.52, 0.18), seg(-1.5, 0.34, -0.55, 0.34, 0.18), seg(-1.5, 0.12, -0.45, 0.12, 0.1), seg(-1.5, 0.02, -0.7, 0.02, 0.1),
-  rect(-1.2, -0.22, 0.6, 0.2, 0.32, 0.1),
-  // A imagem da página repete as montanhas da logo
-  rect(0.85, 0.24, 1.45, 0.92, 0.26), [[0.2, -0.16, 0.26], [0.62, 0.46, 0.26], [0.9, 0.04, 0.26], [1.14, 0.34, 0.26], [1.5, -0.16, 0.26]], circle(1.3, 0.5, 0.09, 0.26),
-  ...[-1.1, 0, 1.1].flatMap((x) => [rect(x, -0.73, 0.96, 0.5, 0.16), seg(x - 0.34, -0.63, x + 0.1, -0.63, 0.16), seg(x - 0.34, -0.78, x + 0.32, -0.78, 0.16)]),
-  [[-0.98, -0.26, 0.72], [-0.98, -0.62, 0.72], [-0.89, -0.54, 0.72], [-0.82, -0.69, 0.72], [-0.76, -0.66, 0.72], [-0.83, -0.51, 0.72], [-0.71, -0.51, 0.72], [-0.98, -0.26, 0.72]],
-]);
+  const grid = [0.02, 0.2].map((y) => seg(-0.7, y, 0.34, y, 0.12));
+  return build(shape, [...grid, seg(-0.7, floor, 0.34, floor, 0.12), rect(0, cy, w - 0.5, h - 0.4, -0.12, 0.08)]);
+}
 
+/** Aplicativo de entrega: rota no mapa, pino saltando da tela e andamento do pedido. */
+function phone() {
+  const shape: Line[] = [
+    // Aparelho: moldura com espessura, botões laterais, câmera e barra inferior
+    rect(0, 0, 1.36, 2.66, 0.13, 0.24), rect(0, 0, 1.4, 2.7, 0, 0.26), rect(0, 0, 1.36, 2.66, -0.15, 0.24),
+    rect(0, 0, 1.24, 2.54, 0.14, 0.19),
+    seg(0.72, 0.62, 0.72, 0.28), seg(-0.72, 0.78, -0.72, 0.6), seg(-0.72, 0.48, -0.72, 0.3),
+    rect(0, 1.12, 0.34, 0.09, 0.15, 0.045), seg(-0.48, 1.12, -0.34, 1.12, 0.15), seg(0.36, 1.12, 0.48, 1.12, 0.15),
+    seg(-0.2, -1.18, 0.2, -1.18, 0.15),
+    // Mapa
+    rect(0, 0.45, 1.04, 1.04, 0.22, 0.12),
+    // Andamento do pedido
+    circle(-0.4, -0.27, 0.09, 0.2), seg(-0.24, -0.22, 0.2, -0.22, 0.2), seg(-0.24, -0.33, 0.04, -0.33, 0.2),
+    circle(-0.42, -0.57, 0.05, 0.2), circle(-0.42, -0.57, 0.025, 0.2), seg(-0.37, -0.57, -0.05, -0.57, 0.2), circle(0, -0.57, 0.05, 0.2), circle(0, -0.57, 0.025, 0.2),
+    seg(0.05, -0.57, 0.37, -0.57, 0.2), circle(0.42, -0.57, 0.05, 0.2),
+    rect(0, -0.88, 1.02, 0.24, 0.34, 0.12), seg(-0.17, -0.88, 0.17, -0.88, 0.34),
+  ];
+  const streets = [
+    seg(-0.52, 0.72, 0.52, 0.8, 0.22), seg(-0.52, 0.42, 0.52, 0.5, 0.22), seg(-0.52, 0.08, 0.52, 0.16, 0.22),
+    seg(-0.32, -0.07, -0.24, 0.97, 0.22), seg(-0.02, -0.07, 0.06, 0.97, 0.22), seg(0.28, -0.07, 0.36, 0.97, 0.22),
+  ];
+  // Rota: traço duplo, para se destacar das ruas
+  for (const d of [0, 0.022]) shape.push([[-0.42, 0.727 + d, 0.3], [-0.262 - d, 0.74 + d, 0.3], [-0.31 - d, 0.096 - d, 0.3], [-0.004, 0.12 - d, 0.3], [0.01, 0.276, 0.3]]);
+  for (const r of [0.055, 0.03]) shape.push(circle(-0.42, 0.727, r, 0.3));
+  // Pino com volume e a sombra dele no mapa
+  const pin = (z: number, k = 1): Line => {
+    const l = arc(0.01, 0.68, 0.19 * k, -Math.PI * 0.14, Math.PI * 1.14, z);
+    return [[0.01, 0.276, z], ...l, [0.01, 0.276, z]];
+  };
+  shape.push(pin(0.62), pin(0.62, 0.92), pin(0.5), circle(0.01, 0.68, 0.075, 0.62), circle(0.01, 0.68, 0.05, 0.62));
+  for (const a of [0, 0.5, 1]) shape.push(edge([0.01 + 0.19 * Math.cos(a * Math.PI), 0.68 + 0.19 * Math.sin(a * Math.PI), 0.5], [0.01 + 0.19 * Math.cos(a * Math.PI), 0.68 + 0.19 * Math.sin(a * Math.PI), 0.62]));
+  shape.push(circle(0.01, 0.276, 0.1, 0.24).map(([x, y, z]) => [x, 0.276 + (y - 0.276) * 0.5, z] as P3));
+  // Aviso de entrega concluída
+  const [nx, ny, nz] = [1.32, 0.98, 0.5];
+  shape.push(rect(nx, ny, 0.98, 0.4, nz, 0.13), circle(nx - 0.29, ny, 0.115, nz), [[nx - 0.345, ny, nz], [nx - 0.3, ny - 0.045, nz], [nx - 0.23, ny + 0.045, nz]]);
+  shape.push(seg(nx - 0.1, ny + 0.065, nx + 0.36, ny + 0.065, nz), seg(nx - 0.1, ny - 0.065, nx + 0.18, ny - 0.065, nz));
+  // Sino, com a bolinha de aviso novo
+  const [bx, by, bz] = [-1.3, 0.2, 0.3];
+  shape.push(rect(bx, by, 0.54, 0.54, bz, 0.15), arc(bx, by + 0.03, 0.105, 0, Math.PI, bz));
+  shape.push([[bx - 0.105, by + 0.03, bz], [bx - 0.115, by - 0.05, bz], [bx - 0.16, by - 0.1, bz], [bx + 0.16, by - 0.1, bz], [bx + 0.115, by - 0.05, bz], [bx + 0.105, by + 0.03, bz]]);
+  shape.push(arc(bx, by - 0.115, 0.04, Math.PI, Math.PI * 2, bz), ...[0.065, 0.045, 0.025].map((r) => circle(bx + 0.24, by + 0.24, r, bz + 0.06)));
+  // Coração
+  const [hx, hy, hz] = [1.24, -0.62, 0.42];
+  const heart: Line = Array.from({ length: 41 }, (_, i) => {
+    const a = (i / 40) * Math.PI * 2;
+    return [hx + 0.0085 * 16 * Math.sin(a) ** 3, hy + 0.0085 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) + 0.015, hz] as P3;
+  });
+  shape.push(rect(hx, hy, 0.5, 0.5, hz, 0.14), heart);
+  return build(shape, streets);
+}
+
+/** Página no ar: rápida (velocímetro), achada na busca (lupa) e que vira contato (mensagem). */
+function browser() {
+  const [w, h] = [2.4, 1.86];
+  const [cx, cy] = [-0.32, -0.16];
+  const top = cy + h / 2;
+  /** Linha dentro da página, medida a partir do centro da janela. */
+  const row = (x1: number, x2: number, y: number, z: number) => seg(cx + x1, y, cx + x2, y, z);
+  const shape: Line[] = [
+    // Janela com espessura e barra de endereço
+    rect(cx, cy, w, h, 0.04, 0.09), rect(cx, cy, w - 0.05, h - 0.05, 0.04, 0.07), rect(cx, cy, w, h, -0.12, 0.09), row(-w / 2, w / 2, top - 0.22, 0.05),
+    ...[-1.06, -0.96, -0.86].map((x) => circle(cx + x, top - 0.11, 0.03, 0.05)), rect(cx + 0.14, top - 0.11, 1.4, 0.1, 0.05, 0.05),
+    // Título em linhas grossas e texto de apoio
+    ...[0, 0.022, 0.044].flatMap((d) => [row(-1, -0.14, 0.34 - d, 0.12), row(-1, -0.36, 0.2 - d, 0.12)]),
+    row(-1, -0.2, 0.03, 0.1), row(-1, -0.34, -0.05, 0.1),
+    // Botão de contato, com volume
+    rect(cx - 0.7, -0.27, 0.6, 0.2, 0.22, 0.1), rect(cx - 0.7, -0.27, 0.56, 0.16, 0.22, 0.08), rect(cx - 0.7, -0.27, 0.6, 0.2, 0.12, 0.1),
+    // Imagem de capa com as montanhas da logo
+    rect(cx + 0.56, 0.05, 1.04, 0.74, 0.16, 0.08), rect(cx + 0.56, 0.05, 0.97, 0.67, 0.16, 0.06),
+    ([[-0.46, -0.27], [-0.17, 0.19], [0.02, -0.1], [0.2, 0.12], [0.47, -0.27]] as const).map(([x, y]) => [cx + 0.56 + x, 0.05 + y, 0.2] as P3),
+    ([[-0.26, 0.05], [-0.19, 0], [-0.14, 0.05], [-0.085, 0.06]] as const).map(([x, y]) => [cx + 0.56 + x, 0.05 + y, 0.2] as P3),
+    circle(cx + 0.86, 0.26, 0.065, 0.2), circle(cx + 0.86, 0.26, 0.045, 0.2),
+  ];
+  // Três blocos de conteúdo com ícone
+  for (const x of [-0.72, 0.01, 0.74]) shape.push(rect(cx + x, -0.82, 0.62, 0.32, 0.12, 0.06), circle(cx + x - 0.18, -0.82, 0.06, 0.12), row(x - 0.06, x + 0.22, -0.78, 0.12), row(x - 0.06, x + 0.12, -0.86, 0.12));
+  // Cursor clicando no botão
+  const [mx, my, mz] = [cx - 0.4, -0.3, 0.34];
+  const arrow: [number, number][] = [[0, 0], [0, -0.27], [0.063, -0.212], [0.113, -0.32], [0.158, -0.298], [0.108, -0.194], [0.194, -0.194], [0, 0]];
+  shape.push(arrow.map(([x, y]) => [mx + x, my + y, mz]));
+  for (const a of [-0.05, 0.2, 0.45]) shape.push(edge([mx + 0.06 * Math.cos(a * Math.PI), my + 0.06 * Math.sin(a * Math.PI), mz], [mx + 0.13 * Math.cos(a * Math.PI), my + 0.13 * Math.sin(a * Math.PI), mz]));
+
+  // Busca: a página é encontrada
+  const [sx, sy, sz] = [cx + 0.06, 1.06, 0.26];
+  shape.push(rect(sx, sy, 1.9, 0.32, sz, 0.16), rect(sx, sy, 1.9, 0.32, sz - 0.08, 0.16), circle(sx - 0.74, sy + 0.015, 0.065, sz), circle(sx - 0.74, sy + 0.015, 0.048, sz));
+  for (const d of [0, 0.014]) shape.push(seg(sx - 0.695 + d, sy - 0.03, sx - 0.645 + d, sy - 0.085, sz));
+  shape.push(seg(sx - 0.5, sy, sx + 0.24, sy, sz), seg(sx + 0.32, sy - 0.07, sx + 0.32, sy + 0.07, sz));
+
+  // Velocímetro lá em cima: a página carrega rápido
+  const [gx, gy, gz] = [1.52, 0.5, 0.3];
+  const [from, to] = [Math.PI * 1.15, -Math.PI * 0.15];
+  const ray = (a: number, r1: number, r2: number) => edge([gx + r1 * Math.cos(a), gy + r1 * Math.sin(a), gz], [gx + r2 * Math.cos(a), gy + r2 * Math.sin(a), gz]);
+  shape.push(circle(gx, gy, 0.44, gz), circle(gx, gy, 0.44, gz - 0.1), arc(gx, gy, 0.34, from, to, gz), ...[0.31, 0.295].map((r) => arc(gx, gy, r, from, lerp(from, to, 0.82), gz)));
+  for (let k = 0; k <= 8; k++) shape.push(ray(lerp(from, to, k / 8), 0.22, 0.26));
+  const needle = lerp(from, to, 0.82);
+  shape.push([[gx + 0.03 * Math.cos(needle + 1.57), gy + 0.03 * Math.sin(needle + 1.57), gz + 0.04], [gx + 0.25 * Math.cos(needle), gy + 0.25 * Math.sin(needle), gz + 0.04], [gx + 0.03 * Math.cos(needle - 1.57), gy + 0.03 * Math.sin(needle - 1.57), gz + 0.04]], circle(gx, gy, 0.04, gz + 0.04));
+  shape.push(seg(gx - 0.1, gy - 0.27, gx + 0.1, gy - 0.27, gz), seg(gx - 0.06, gy - 0.32, gx + 0.06, gy - 0.32, gz));
+
+  // Contato que chegou
+  const [ex, ey, ez] = [1.5, -0.5, 0.3];
+  shape.push(rect(ex, ey, 0.66, 0.44, ez, 0.07), rect(ex, ey, 0.66, 0.44, ez - 0.08, 0.07), [[ex - 0.31, ey + 0.19, ez], [ex, ey - 0.04, ez], [ex + 0.31, ey + 0.19, ez]], edge([ex - 0.3, ey - 0.19, ez], [ex - 0.1, ey + 0.03, ez]), edge([ex + 0.3, ey - 0.19, ez], [ex + 0.1, ey + 0.03, ez]));
+  shape.push(...[0.085, 0.06, 0.035].map((r) => circle(ex + 0.33, ey + 0.22, r, ez + 0.06)));
+  return build(shape);
+}
+
+/** Cabeça de robô com um balão de conversa: o agente que atende. */
 function agent() {
-  const g = (1 + Math.sqrt(5)) / 2;
-  const k = 0.5 / Math.hypot(1, g);
-  const v = ([[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]] as P3[])
-    .map((p) => p.map((c) => c * k) as P3);
-  const shape: Line[] = [];
-  for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) if (dist(v[i], v[j]) < k * 2.1) shape.push([v[i], v[j]]);
-  const nodes = Array.from({ length: 16 }, (_, i): P3 => {
-    const y = 1 - ((i + 0.5) / 16) * 2;
-    const r = Math.sqrt(1 - y * y);
-    const a = i * 2.39996;
-    return [Math.cos(a) * r * 1.35, y * 1.2, Math.sin(a) * r * 1.35];
-  });
-  nodes.forEach((n, i) => {
-    const s = 0.085;
-    const o: P3[] = [[s, 0, 0], [0, s, 0], [-s, 0, 0], [0, -s, 0]];
-    const c = (p: P3): P3 => [n[0] + p[0], n[1] + p[1], n[2] + p[2]];
-    shape.push([...o.map(c), c(o[0])], [c(o[0]), c([0, 0, s]), c(o[2]), c([0, 0, -s]), c(o[0])]);
-    shape.push([[n[0] * 0.38, n[1] * 0.42, n[2] * 0.38], [n[0] * 0.92, n[1] * 0.92, n[2] * 0.92]]);
-    const near = nodes.map((m, j) => ({ j, d: dist(n, m) })).filter((q) => q.j > i).sort((a, b) => a.d - b.d)[0];
-    if (near) shape.push([n, nodes[near.j]]);
-  });
+  const [w, h] = [1.9, 1.42];
+  const y = -0.12;
+  // Casco: a frente e o fundo são um pouco menores que o meio, para parecer arredondado.
+  const shape: Line[] = [[0.52, 0.9, 0.34], [0.34, 1, 0.38], [-0.34, 1, 0.38], [-0.52, 0.9, 0.34]].map(([z, s, r]) => rect(0, y, w * s, h * s, z, r));
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    for (const [dx, dy] of [[0.95, 0.33], [0.57, 0.71]]) {
+      const at = (s: number, z: number): P3 => [sx * dx * s, y + sy * dy * s, z];
+      shape.push([at(0.9, 0.52), at(1, 0.34), at(1, -0.34), at(0.9, -0.52)]);
+    }
+  }
+  // Visor, olhos e sorriso
+  shape.push(rect(0, y + 0.03, 1.42, 0.86, 0.6, 0.26), rect(0, y + 0.03, 1.34, 0.78, 0.6, 0.23));
+  for (const x of [-0.34, 0.34]) for (const r of [0.15, 0.125, 0.1, 0.075, 0.05]) shape.push(circle(x, y + 0.1, r, 0.66));
+  for (const r of [0.2, 0.215]) shape.push(arc(0, y - 0.06, r, Math.PI * 1.2, Math.PI * 1.8, 0.66));
+  // Orelhas: discos nas laterais
+  const ear = (x: number, r: number): Line => circle(0, y, r).map(([a, b]) => [x, b, a] as P3);
+  for (const s of [-1, 1]) {
+    shape.push(ear(s * 0.95, 0.27), ear(s * 1.1, 0.27), ear(s * 1.1, 0.13));
+    for (const [dy, dz] of [[0.27, 0], [-0.27, 0], [0, 0.27], [0, -0.27]]) shape.push(edge([s * 0.95, y + dy, dz], [s * 1.1, y + dy, dz]));
+  }
+  // Antena
+  const ring = (cy: number, r: number): Line => circle(0, 0, r).map(([a, b]) => [a, cy, b] as P3);
+  shape.push(ring(0.59, 0.16), ring(0.67, 0.1), seg(0, 0.67, 0, 0.93), circle(0, 1.02, 0.09), ring(1.02, 0.09), circle(0, 1.02, 0.045));
+  // Pescoço e ombros
+  shape.push(ring(-0.85, 0.3), ring(-0.96, 0.3), ring(-1.07, 0.34));
+  shape.push([[-0.86, -1.32, 0.1], [-0.74, -1.16, 0.1], [-0.34, -1.07, 0.1]], [[0.86, -1.32, 0.1], [0.74, -1.16, 0.1], [0.34, -1.07, 0.1]]);
+  // Balão de conversa com os três pontos de quem está respondendo
+  const [bx, by, bz] = [1.28, 0.92, 0.75];
+  shape.push(rect(bx, by, 0.86, 0.46, bz, 0.16), [[bx - 0.27, by - 0.23, bz], [bx - 0.4, by - 0.42, bz], [bx - 0.09, by - 0.23, bz]]);
+  for (const dx of [-0.2, 0, 0.2]) for (const r of [0.05, 0.03]) shape.push(circle(bx + dx, by, r, bz));
   return build(shape);
 }
 
@@ -260,14 +334,49 @@ const gable = (z: number, s = 1): Line =>
 
 const tunnel = () => build(Array.from({ length: 13 }, (_, i) => gable(3 - i * 1.5, 1.7)));
 
-function house() {
-  const [f, b] = [0.95, -0.95];
-  const shape: Line[] = [gable(f), gable(b), gable(f / 3), gable(b / 3)];
-  for (const [x, y] of [[-1.18, -1.1], [-1.18, 0.5], [0, 1.12], [1.18, 0.5], [1.18, -1.1], [-0.59, 0.81], [0.59, 0.81], [-1.18, -0.3], [1.18, -0.3]]) shape.push(edge([x, y, f], [x, y, b]));
-  shape.push([[-0.24, -1.1, f], [-0.24, -0.25, f], [0.24, -0.25, f], [0.24, -1.1, f]], circle(0, 0.42, 0.24, f), seg(0, 0.18, 0, 0.66, f), seg(-0.24, 0.42, 0.24, 0.42, f));
-  for (const x of [-0.72, 0.72]) shape.push(rect(x, -0.35, 0.42, 0.5, f, 0.01), seg(x, -0.6, x, -0.1, f));
-  for (const x of [-1.18, 1.18]) for (const z of [-0.6, 0.6]) shape.push([[x, -0.05, z - 0.2], [x, -0.05, z + 0.2], [x, -0.65, z + 0.2], [x, -0.65, z - 0.2], [x, -0.05, z - 0.2]]);
-  return build(shape);
+/**
+ * Foguete que decola de uma base em degraus: entrega rápida sobre um alicerce sólido.
+ * `gap` afasta o foguete da base. As linhas são as mesmas nos dois casos, então cada partícula segue a sua peça.
+ */
+function rocket(gap: number) {
+  const up = (l: Line): Line => l.map(([x, y, z]) => [x, y + gap, z]);
+  const down = (l: Line): Line => l.map(([x, y, z]) => [x, y - gap, z]);
+  const ring = (y: number, r: number): Line => circle(0, 0, r).map(([a, b]) => [a, y, b] as P3);
+  /** Curva de perfil (raio, altura) girada em torno do eixo do foguete. */
+  const spin = (profile: [number, number][], a: number): Line => profile.map(([r, y]) => [Math.cos(a) * r, y, Math.sin(a) * r] as P3);
+  const turns = (n: number, offset = 0) => Array.from({ length: n }, (_, k) => ((k + offset) / n) * Math.PI * 2);
+
+  // Raio do corpo em cada altura: ogiva pontuda e base mais estreita
+  const radius = (y: number) => 0.35 * Math.sqrt(Math.max(0, 1 - ((y - 0.12) / (y > 0.12 ? 1.2 : 1.05)) ** 2)) ** (y > 0.12 ? 1.35 : 1);
+  const hull = Array.from({ length: 25 }, (_, k): [number, number] => { const y = lerp(-0.45, 1.32, k / 24); return [radius(y), y]; });
+  const body: Line[] = [
+    ...turns(8, 0.5).map((a) => spin(hull, a)),
+    ...[-0.45, -0.3, 0.12, 0.82, 0.86].map((y) => ring(y, radius(y))),
+    ring(-0.47, 0.17), ring(-0.58, 0.22), ...turns(8).map((a) => spin([[0.17, -0.47], [0.22, -0.58]], a)),
+    // Escotilha
+    ...[0.15, 0.13, 0.085].map((r) => circle(0, 0.47, r, 0.36)),
+  ];
+  for (const a of turns(4, 0.5)) {
+    const fin: [number, number][] = [[radius(0), 0], [0.5, -0.2], [0.66, -0.48], [0.66, -0.74], [0.5, -0.56], [radius(-0.42), -0.42]];
+    body.push(spin(fin, a - 0.05), spin(fin, a + 0.05), edge(spin([[0.66, -0.74]], a - 0.05)[0], spin([[0.66, -0.74]], a + 0.05)[0]), edge(spin([[0.66, -0.48]], a - 0.05)[0], spin([[0.66, -0.48]], a + 0.05)[0]));
+  }
+  // Fogo: duas chamas, uma dentro da outra
+  const flame = (r: number, y: number) => Array.from({ length: 13 }, (_, k): [number, number] => [r * Math.sin(Math.PI * (0.28 + 0.72 * (k / 12))) , lerp(-0.6, y, k / 12)]);
+  const fire = [...turns(7).map((a) => spin(flame(0.2, -1.12), a)), ...turns(5, 0.5).map((a) => spin(flame(0.1, -0.92), a))];
+
+  // Base sólida: três degraus
+  const slab = (w: number, y: number): Line => rect(0, 0, w, w, 0, 0.1).map(([x, z]) => [x, y, z] as P3);
+  const base: Line[] = [];
+  [[2.05, -1.5], [1.65, -1.35], [1.25, -1.2]].forEach(([w, y]) => {
+    base.push(slab(w, y), slab(w, y + 0.12));
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) base.push(edge([sx * (w / 2 - 0.03), y, sz * (w / 2 - 0.03)], [sx * (w / 2 - 0.03), y + 0.12, sz * (w / 2 - 0.03)]));
+  });
+  base.push(ring(-1.08, 0.5), ring(-1.08, 0.42));
+
+  // Ao fundo: fumaça que se abre sobre a base e riscos de velocidade
+  const smoke = turns(9).map((a, k) => circle(Math.cos(a) * 0.72, -0.98 + (k % 3) * 0.05, 0.13 + (k % 3) * 0.035, Math.sin(a) * 0.72));
+  const speed = ([[-0.85, 0.5, 0.2], [-1.05, -0.1, -0.2], [0.85, 0.75, -0.1], [1.08, 0.1, 0.25], [-0.62, 1.05, -0.3], [0.6, -0.15, 0.5]] as P3[]).map(([x, y, z]) => edge([x, y, z], [x, y - 0.42, z]));
+  return build([...body.map(up), ...fire.map(up), ...base.map(down)], [...smoke.map(down), ...speed.map(up)]);
 }
 
 function scatter() {
@@ -287,7 +396,6 @@ function scatter() {
 export function createFormations(count: number): Record<FormationName, Formation> {
   COUNT = count;
   ALL = Array.from({ length: count }, (_, i) => i);
-  LOGO_TAGS = tagSlots();
   // Espalha as partículas dentro da espessura do traço.
   const rnd = random(3);
   GRAIN = new Float32Array(count * 3);
@@ -297,9 +405,8 @@ export function createFormations(count: number): Record<FormationName, Formation
     GRAIN.set([Math.cos(a) * r, Math.sin(a) * r, (rnd() - 0.5) * STROKE * 2], i * 3);
   }
 
-  const base = logo();
   return {
-    scatter: scatter(), sheep: sheep(), logo: base, exploded: exploded(base), word: word(),
-    system: system(), phone: phone(), browser: browser(), agent: agent(), tunnel: tunnel(), house: house(),
+    scatter: scatter(), sheep: sheep(), logo: logo(),
+    system: system(), phone: phone(), browser: browser(), agent: agent(), tunnel: tunnel(), rocket: rocket(0), liftoff: rocket(0.75),
   };
 }

@@ -45,7 +45,7 @@ export default async function TermosPage({
           )}
         </h1>
         <p className="text-muted text-sm mb-12">
-          {isEN ? 'Last updated: April 2026' : 'Última atualização: abril de 2026'}
+          {isEN ? 'Last updated: December 2026' : 'Última atualização: dezembro de 2026'}
         </p>
 
         <div className="prose prose-invert prose-lg max-w-none space-y-10 text-muted leading-relaxed">
@@ -62,14 +62,14 @@ function TermsPT() {
       <section>
         <h2 className="text-2xl font-semibold text-fg mb-4">1. Aceitação dos Termos</h2>
         <p>
-          Ao acessar e utilizar o site da <strong className="text-fg">Domus Soluções Digitais</strong> (donosso domínio), você declara que leu, compreendeu e concorda com estes Termos de Uso. Caso não concorde, solicitamos que não utilize este site.
+          Ao acessar e utilizar o site da <strong className="text-fg">Domus Soluções Digitais</strong> (www.domussd.com), você declara que leu, compreendeu e concorda com estes Termos de Uso. Caso não concorde, solicitamos que não utilize este site.
         </p>
       </section>
 
       <section>
         <h2 className="text-2xl font-semibold text-fg mb-4">2. Sobre a Domus Soluções Digitais</h2>
         <p>
-          A Domus Soluções Digitais é uma agência especializada em desenvolvimento de software low-code, aplicativos, sistemas internos (ERPs/CRMs) e agentes de inteligência artificial, com sede em Pelotas/RS — Brasil. Prestamos serviços exclusivamente de forma digital/remota para clientes em todo o território nacional.
+          A Domus Soluções Digitais é uma agência especializada em desenvolvimento de software low-code, aplicativos, sistemas internos (ERPs/CRMs) e agentes de inteligência artificial, com sede em Pelotas/RS — Brasil. Prestamos serviços exclusivamente de forma digital/remota para clientes em todo o Brasil e no exterior.
         </p>
       </section>
 
@@ -79,7 +79,7 @@ function TermsPT() {
         <ul className="list-disc list-inside mt-3 space-y-1 text-muted">
           <li>Não utilizar o site para fins ilegais ou que violem direitos de terceiros</li>
           <li>Não tentar acessar áreas restritas ou sistemas internos sem autorização</li>
-          <li>Não enviar conteúdo falso, enganoso ou abusivo pelo formulário de contato</li>
+          <li>Não enviar conteúdo falso, enganoso ou abusivo pelos canais de contato indicados no site</li>
           <li>Não reproduzir ou redistribuir o conteúdo do site sem autorização expressa por escrito</li>
           <li>Não realizar engenharia reversa, scrapers ou automações agressivas neste site</li>
         </ul>
@@ -96,9 +96,9 @@ function TermsPT() {
       </section>
 
       <section>
-        <h2 className="text-2xl font-semibold text-fg mb-4">5. Formulário de Contato</h2>
+        <h2 className="text-2xl font-semibold text-fg mb-4">5. Contato pelo Site</h2>
         <p>
-          O preenchimento do formulário de contato constitui uma solicitação de orçamento ou informação e <strong className="text-fg">não implica a celebração de qualquer contrato ou vínculo comercial</strong>. O contrato de prestação de serviços entre as partes somente se aperfeiçoa com a assinatura de proposta formal e/ou instrumento contratual específico.
+          O contato pelo WhatsApp ou pelo e-mail indicados neste site constitui uma solicitação de orçamento ou informação e <strong className="text-fg">não implica a celebração de qualquer contrato ou vínculo comercial</strong>. O contrato de prestação de serviços entre as partes somente se aperfeiçoa com a assinatura de proposta formal e/ou instrumento contratual específico.
         </p>
       </section>
 
@@ -150,7 +150,7 @@ function TermsEN() {
       <section>
         <h2 className="text-2xl font-semibold text-fg mb-4">1. Acceptance of Terms</h2>
         <p>
-          By accessing and using the <strong className="text-fg">Domus Soluções Digitais</strong> website, you confirm that you have read, understood and agree to these Terms of Use. If you do not agree, please refrain from using this website.
+          By accessing and using the <strong className="text-fg">Domus Soluções Digitais</strong> website (www.domussd.com), you confirm that you have read, understood and agree to these Terms of Use. If you do not agree, please refrain from using this website.
         </p>
       </section>
 
@@ -167,7 +167,7 @@ function TermsEN() {
         <ul className="list-disc list-inside mt-3 space-y-1 text-muted">
           <li>Not use the website for illegal purposes or to violate third-party rights</li>
           <li>Not attempt to access restricted areas or internal systems without authorization</li>
-          <li>Not submit false, misleading or abusive content through the contact form</li>
+          <li>Not submit false, misleading or abusive content through the contact channels listed on the website</li>
           <li>Not reproduce or redistribute website content without prior written authorization</li>
           <li>Not perform reverse engineering, scraping or aggressive automation on this website</li>
         </ul>
@@ -184,9 +184,9 @@ function TermsEN() {
       </section>
 
       <section>
-        <h2 className="text-2xl font-semibold text-fg mb-4">5. Contact Form</h2>
+        <h2 className="text-2xl font-semibold text-fg mb-4">5. Contacting Us</h2>
         <p>
-          Completing the contact form constitutes a request for a quote or information and <strong className="text-fg">does not imply the conclusion of any contract or commercial relationship</strong>. A service agreement between the parties is only established upon signing a formal proposal and/or specific contract instrument.
+          Contacting us through the WhatsApp number or email address listed on this website constitutes a request for a quote or information and <strong className="text-fg">does not imply the conclusion of any contract or commercial relationship</strong>. A service agreement between the parties is only established upon signing a formal proposal and/or specific contract instrument.
         </p>
       </section>
 

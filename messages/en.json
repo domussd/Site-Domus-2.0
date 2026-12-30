@@ -208,10 +208,10 @@
     "description": "The page you are looking for has moved or does not exist.",
     "button": "Back to home"
   },
-  "reveal": {
+  "film": {
     "first": "Every house stands on lines.",
-    "second": "Ours spell a name.",
-    "third": "And they build whatever you need."
+    "second": "Behind ours, there is technology.",
+    "third": "And at the heart of it all, Domus."
   },
   "terminal": {
     "steps": [

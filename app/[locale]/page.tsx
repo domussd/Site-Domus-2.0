@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { Hero } from '@/components/Hero';
-import { Reveal } from '@/components/Reveal';
+import { Film } from '@/components/Film';
 import { Services } from '@/components/Services';
 import { Portfolio } from '@/components/Portfolio';
 import { About } from '@/components/About';
@@ -23,7 +23,7 @@ export default async function Home({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const { reveal, services, aiCard, portfolio, about, method, stats, terminal, faq } = await getMessages();
+  const { film, services, aiCard, portfolio, about, method, stats, terminal, faq } = await getMessages();
 
   return (
     <main id="conteudo" className="relative -mt-20">
@@ -31,8 +31,8 @@ export default async function Home({ params }: Props) {
       <CursorGlow />
       <div className="relative z-[2] overflow-x-clip">
         <Hero />
-        <NextIntlClientProvider messages={{ reveal, services, aiCard, portfolio, about, method, stats, terminal, faq }}>
-          <Reveal />
+        <NextIntlClientProvider messages={{ film, services, aiCard, portfolio, about, method, stats, terminal, faq }}>
+          <Film />
           <Services />
           <TechMarquee />
           <Portfolio />

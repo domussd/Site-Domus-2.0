@@ -3,34 +3,38 @@ import {
   OneMinusSrcAlphaFactor, PerspectiveCamera, Plane, PlaneGeometry, Points, Raycaster, Scene, ShaderMaterial, Vector2,
   Vector3, WebGLRenderer,
 } from 'three';
-import { createFormations, letterO, type FormationName } from './formations';
+import { createFormations, type FormationName } from './formations';
+import { filmFrame } from './film-frame';
 import { hudFragment, hudVertex, moteFragment, moteVertex, swarmFragment, swarmVertex } from './shaders';
 
 /** Pose do conjunto. `narrow` ajusta a escala no celular; `hud`, a força dos anéis;
- * `aim` mira a câmera no centro do "O"; `focus` desloca o plano em foco; `aperture` é a abertura da lente. `x` é fração da meia-largura da tela, para acompanhar qualquer proporção. */
-type Pose = { x: number; y: number; z: number; s: number; rx: number; ry: number; light: number; narrow: number; hud: number; aim: number; focus: number; aperture: number };
+ * `narrowY`, a altura no celular; `still` prende a peça (sem flutuar nem seguir o ponteiro); `focus` desloca o plano em foco; `aperture` é a abertura da lente. `x` é fração da meia-largura da tela, para acompanhar qualquer proporção. */
+type Pose = { x: number; y: number; z: number; s: number; rx: number; ry: number; light: number; narrow: number; hud: number; narrowY: number; still: number; focus: number; aperture: number };
 type SceneDef = Pose & { shape: FormationName };
 
 const pose = (shape: FormationName, p: Partial<Pose> = {}): SceneDef =>
-  ({ shape, x: 0, y: 0, z: 0, s: 1, rx: 0, ry: 0, light: 1, narrow: 1, hud: 1, aim: 0, focus: 0, aperture: 0.009, ...p });
+  ({ shape, x: 0, y: 0, z: 0, s: 1, rx: 0, ry: 0, light: 1, narrow: 1, hud: 1, narrowY: 1.24, still: 0, focus: 0, aperture: 0.009, ...p });
 
 /** Roteiro: cada elemento com `data-scene="nome"` na página é um quadro-chave. */
 export const SCENES = {
   hero: pose('logo', { x: 0.5, s: 1.22 }),
-  exploded: pose('exploded', { s: 0.98, y: 0.22, ry: -0.66, rx: 0.14, z: 0.4, hud: 0.7, focus: 1.1, aperture: 0.045 }),
-  word: pose('word', { s: 1.05, y: 0.4, narrow: 0.52, hud: 0 }),
-  lens: pose('word', { s: 1.05, z: 6.6, narrow: 0.52, hud: 0, aim: 1, aperture: 0.03 }),
+  // Posição e escala destas duas vêm de alignToFilm: elas coincidem com o vídeo.
+  stage: pose('logo', { ry: -0.2, hud: 0, still: 1 }),
+  core: pose('sheep', { hud: 0, still: 1 }),
   system: pose('system', { x: 0.46, ry: -0.5, rx: 0.12 }),
-  phone: pose('phone', { x: -0.46, ry: 0.55, rx: 0.08 }),
+  phone: pose('phone', { x: -0.46, ry: 0.5, rx: 0.08, narrow: 0.88, narrowY: 1.12 }),
   browser: pose('browser', { x: 0.46, ry: -0.45, rx: 0.12 }),
-  agent: pose('agent', { x: -0.46, ry: 0.9, rx: 0.1 }),
+  agent: pose('agent', { x: -0.46, ry: 0.5, rx: 0.1 }),
   tunnelIn: pose('tunnel', { z: -4, light: 0.3, hud: 0, aperture: 0.02 }),
   tunnelOut: pose('tunnel', { z: 7, ry: 0.12, light: 0.3, hud: 0 }),
-  house: pose('house', { x: 0.52, y: 0, s: 1, ry: -0.65, rx: 0.2 }),
-  houseTurn: pose('house', { y: 0.1, s: 1.75, ry: 0.75, rx: 0.2, light: 0.16, hud: 0 }),
+  rocket: pose('rocket', { x: 0.52, y: 0.08, s: 0.98, ry: -0.4, rx: 0.2, narrow: 0.9 }),
+  liftoff: pose('liftoff', { y: 0.1, s: 1.5, ry: 0.35, rx: 0.2, light: 0.16, hud: 0 }),
   sheep: pose('sheep', { x: -0.5, y: -0.85, s: 0.68, ry: 0.35 }),
   finale: pose('logo', { x: 0.48, s: 1.25 }),
 } satisfies Record<string, SceneDef>;
+
+/** Altura da peça no primeiro e no último quadro do vídeo (fração da altura da imagem) e nas partículas. */
+const FILM = { stage: { at: 0, inFilm: 0.812, inScene: 2.204 }, core: { at: 1, inFilm: 0.782, inScene: 2.318 } } as const;
 
 export type SceneName = keyof typeof SCENES;
 type Key = { at: number; def: SceneDef };
@@ -60,7 +64,6 @@ export class BrandScene {
   private materials: ShaderMaterial[] = [];
   private ringPlane?: PlaneGeometry;
   private spin = 0;
-  private lensX = 0;
   private uniforms = {
     uProgress: { value: 0 }, uMorph: { value: 0 }, uTime: { value: 0 }, uCalm: { value: 0 }, uBurst: { value: 0 },
     uPush: { value: 0 }, uLight: { value: 1 }, uPixels: { value: 1 }, uPointer: { value: new Vector3() },
@@ -98,8 +101,6 @@ export class BrandScene {
         { points: new BufferAttribute(f.points, 3), light: new BufferAttribute(f.light, 1) },
       ])
     ) as typeof this.shapes;
-
-    this.lensX = letterO(formations.word.points);
 
     this.createRings();
     this.createSwarm(count);
@@ -219,6 +220,8 @@ export class BrandScene {
     this.width = 2 * this.camera.position.z * Math.tan(MathUtils.degToRad(15)) * this.camera.aspect;
     this.narrow = w < 1024;
 
+    this.alignToFilm(h);
+
     this.keys = [...document.querySelectorAll<HTMLElement>('[data-scene]')]
       .map((el) => {
         const r = el.getBoundingClientRect();
@@ -226,6 +229,26 @@ export class BrandScene {
       })
       .filter((k) => k.def)
       .sort((a, b) => a.at - b.at);
+  }
+
+  /** Põe as partículas exatamente sobre a peça filmada, em qualquer proporção de tela. */
+  private alignToFilm(h: number) {
+    const film = document.querySelector<HTMLElement>('[data-film]');
+    if (!film?.clientHeight) return;
+    const { clientWidth: cw, clientHeight: ch } = film;
+    const unit = (2 * this.camera.position.z * Math.tan(MathUtils.degToRad(15))) / h; // mundo por pixel
+    const fit = this.fit(1);
+    for (const name of ['stage', 'core'] as const) {
+      const { at, inFilm, inScene } = FILM[name];
+      // Só a altura da imagem importa: a versão do celular é a mesma imagem com as laterais cortadas.
+      const { k, dy } = filmFrame(cw, ch, cw < ch ? 768 : 1280, 720, at);
+      const y = (h / 2 - (ch / 2 + dy)) * unit;
+      Object.assign(SCENES[name], { s: (720 * k * inFilm * unit) / inScene / fit, y: this.narrow ? 0 : y, narrowY: y });
+    }
+  }
+
+  private fit(narrow: number) {
+    return this.narrow ? Math.min(0.8, this.width / 4.5) * narrow : Math.min(1.12, this.width / 7.4);
   }
 
   private start() {
@@ -261,6 +284,8 @@ export class BrandScene {
 
   /** Cena de origem, cena de destino e progresso (0 a 1) neste instante. */
   private current(): [SceneDef, SceneDef, number] {
+    // Quem já rolou até a cena filmada não vê mais a entrada.
+    if (this.scrollY > window.innerHeight * 1.05) this.intro = false;
     if (this.intro) {
       // Entrada: as partículas chegam, formam a ovelha e depois constroem a casa em volta dela.
       const sheep = pose('sheep', { x: 0.5, s: 0.95 });
@@ -303,28 +328,21 @@ export class BrandScene {
     const mix = (k: keyof Pose) => from[k] + (to[k] - from[k]) * t;
 
     // Pose
-    const fit = this.narrow ? Math.min(0.8, this.width / 4.5) * mix('narrow') : Math.min(1.12, this.width / 7.4);
+    const fit = this.fit(mix('narrow'));
     const idle = this.calm ? 0 : 1;
+    const sway = idle * (1 - mix('still'));
     const flight = same ? 0 : Math.sin(Math.PI * t) * idle;
     this.group.position.set(
       this.narrow ? 0 : (mix('x') * this.width) / 2,
-      this.narrow ? 1.24 + mix('y') * 0.15 : mix('y') + Math.sin(this.started * 0.7) * 0.035 * idle,
+      this.narrow ? mix('narrowY') + mix('y') * 0.15 : mix('y') + Math.sin(this.started * 0.7) * 0.035 * sway,
       mix('z')
     );
     this.group.scale.setScalar(mix('s') * fit);
     this.group.rotation.set(
-      mix('rx') - this.look.y * 0.1 * idle,
-      mix('ry') + this.look.x * 0.16 * idle + flight * 0.35,
+      mix('rx') - this.look.y * 0.1 * sway,
+      mix('ry') + this.look.x * 0.16 * sway + flight * 0.35,
       0
     );
-    const aim = mix('aim');
-    if (aim > 0) {
-      // Quanto mais perto do "O", mais reto se olha para ele.
-      const straight = 1 - aim;
-      this.group.rotation.set(this.group.rotation.x * straight, this.group.rotation.y * straight, 0);
-      this.group.position.x -= this.lensX * this.group.scale.x * aim;
-      this.group.position.y *= straight;
-    }
     this.group.updateMatrixWorld();
 
     // Ponteiro no espaço da peça
@@ -359,7 +377,7 @@ export class BrandScene {
     this.rings.scale.setScalar(2.12 * fit);
     this.rings.rotation.set(mix('rx') * 0.5 - this.look.y * 0.2 * idle, mix('ry') * 0.5 + this.look.x * 0.28 * idle, 0);
 
-    this.renderer.render(this.scene, this.camera);
+    if (document.documentElement.dataset.covered === undefined) this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {

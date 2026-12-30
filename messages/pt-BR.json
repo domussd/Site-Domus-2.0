@@ -208,10 +208,10 @@
     "description": "A página que você procura mudou de endereço ou não existe.",
     "button": "Voltar ao início"
   },
-  "reveal": {
+  "film": {
     "first": "Toda casa se sustenta em linhas.",
-    "second": "As nossas escrevem um nome.",
-    "third": "E constroem o que você precisar."
+    "second": "Por trás das nossas, há tecnologia.",
+    "third": "E, no centro de tudo, a Domus."
   },
   "terminal": {
     "steps": [

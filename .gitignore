@@ -9,3 +9,5 @@ coverage/
 Key resend
 .env*
 !.env.example
+tools/cena-domus/quadros-*/
+*.tsbuildinfo
